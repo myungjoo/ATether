@@ -21,7 +21,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      # The runner image ships the Android SDK; only make sure the compile platform is there.
+      - name: Android SDK platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
       - name: Test, build and lint
         run: bash ./gradlew --no-daemon :relay-core:test :app:assembleDebug :app:lintDebug
