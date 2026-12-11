@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">ATether</string>
+
+    <string name="risk_title">Before you use it</string>
+    <string name="risk_text">ATether carries other devices\' traffic as this app\'s own data instead of using the phone\'s hotspot or tethering. Your carrier\'s terms may forbid this, and throttling, extra charges or line restrictions are possible. You use it at your own risk.</string>
+
+    <string name="status_title">Sharing</string>
+    <string name="action_start">Start sharing</string>
+    <string name="action_stop">Stop sharing</string>
+    <string name="not_running_hint">Start sharing, connect the PC with a USB cable and run the ATether host client. Plugging the cable in with the host client running also starts sharing.</string>
+    <string name="cellular_label">Cellular</string>
+    <string name="cellular_available">Available</string>
+    <string name="cellular_available_v6">Available, IPv6</string>
+    <string name="cellular_unavailable">Not available</string>
+    <string name="usb_label">USB</string>
+    <string name="usb_none">Not connected</string>
+    <string name="usb_waiting">Connected, waiting for the host client</string>
+    <string name="wifi_hosts_label">Wi-Fi host clients</string>
+    <string name="proxy_clients_label">Proxy devices</string>
+    <string name="throughput_label">Throughput</string>
+    <string name="since_start_label">Since start</string>
+
+    <string name="wifi_title">Wi-Fi sharing</string>
+    <string name="wifi_start">Start Wi-Fi</string>
+    <string name="wifi_stop">Stop Wi-Fi</string>
+    <string name="wifi_starting">Starting the Wi-Fi Direct group…</string>
+    <string name="wifi_failed">Wi-Fi Direct failed: %1$s</string>
+    <string name="wifi_permission_denied">Wi-Fi Direct needs the Nearby devices permission (precise location before Android 13).</string>
+    <string name="wifi_ssid">Network name</string>
+    <string name="wifi_password">Password</string>
+    <string name="wifi_devices">Connected devices</string>
+    <string name="wifi_host_address">Host client address</string>
+    <string name="wifi_proxy">Proxy (HTTP, SOCKS5)</string>
+    <string name="wifi_pac">Automatic proxy (PAC) URL</string>
+    <string name="wifi_regenerate">New password</string>
+    <string name="wifi_password_note">A new password applies the next time Wi-Fi sharing starts. Devices without the host client use the proxy address (or the PAC URL) in their Wi-Fi settings; they get TCP only.</string>
+    <string name="proxy_auth">Require a proxy username and password</string>
+    <string name="proxy_user">Username</string>
+    <string name="proxy_password">Password</string>
+    <string name="proxy_auth_note">Without this, every device that knows the Wi-Fi password can use the proxy.</string>
+
+    <string name="usage_title">Usage</string>
+    <string name="usage_today">Today</string>
+    <string name="usage_month">This month</string>
+    <string name="daily_limit">Daily limit in MB (empty: none)</string>
+    <string name="monthly_limit">Monthly limit in MB (empty: none)</string>
+    <string name="auto_stop">Stop sharing at the limit</string>
+
+    <string name="hosts_title">Paired host clients</string>
+    <string name="hosts_empty">None yet.</string>
+    <string name="hosts_remove">Remove</string>
+    <string name="host_paired_on">Paired %1$s</string>
+
+    <string name="tools_title">Tools</string>
+    <string name="battery_button">Allow running in the background</string>
+    <string name="battery_ok">Battery optimisation is off for ATether.</string>
+    <string name="battery_note">On Samsung phones, also keep ATether out of the sleeping apps (Settings, Battery, Background usage limits).</string>
+    <string name="export_logs">Export diagnostics log</string>
+    <string name="verbose_logs">Include destination addresses in the log</string>
+
+    <string name="pair_title">Pair this host client?</string>
+    <string name="pair_text">“%1$s” (%2$s) wants to use ATether. Allow it only if the host client shows the same code:</string>
+    <string name="pair_allow">Allow</string>
+    <string name="pair_deny">Deny</string>
+
+    <string name="channel_status">Sharing status</string>
+    <string name="channel_pairing">Pairing requests</string>
+    <string name="channel_alerts">Usage alerts</string>
+    <string name="notif_title">ATether is sharing</string>
+    <string name="notif_idle">Waiting for a host client</string>
+    <string name="notif_text">Clients: %1$d · ↓ %2$s ↑ %3$s</string>
+    <string name="notif_stop">Stop</string>
+    <string name="notif_pair_title">Pairing request</string>
+    <string name="notif_pair_text">%1$s · code %2$s</string>
+    <string name="notif_usage_warning_title">Usage limit almost reached</string>
+    <string name="notif_usage_warning_text">%1$s of %2$s used.</string>
+    <string name="notif_usage_limit_title">Usage limit reached</string>
+    <string name="notif_usage_limit_text">Sharing has stopped.</string>
+</resources>
