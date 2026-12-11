@@ -60,6 +60,7 @@ import io.github.myungjoo.atether.app
 import io.github.myungjoo.atether.data.PairedHost
 import io.github.myungjoo.atether.data.SettingsState
 import io.github.myungjoo.atether.data.UsageSnapshot
+import io.github.myungjoo.atether.data.limitReached
 import io.github.myungjoo.atether.relay.PairingRequest
 import io.github.myungjoo.atether.service.RelayService
 import io.github.myungjoo.atether.service.RelayState
@@ -127,8 +128,10 @@ private fun MainScreen(resumes: Int) {
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
             RiskCard()
+            val limitReached = settings.limitReached(usage)
             StatusCard(
                 status,
+                limitReached,
                 onStart = {
                     if (needsNotificationPermission(context)) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else RelayService.start(context, RelayService.ACTION_START)
@@ -138,6 +141,7 @@ private fun MainScreen(resumes: Int) {
             WifiCard(
                 status = status,
                 settings = settings,
+                limitReached = limitReached,
                 permissionDenied = wifiPermissionDenied,
                 onStart = {
                     if (WifiDirectController.hasPermission(context)) RelayService.start(context, RelayService.ACTION_WIFI_START)
@@ -192,7 +196,7 @@ private fun RiskCard() {
 }
 
 @Composable
-private fun StatusCard(status: RelayStatus, onStart: () -> Unit, onStop: () -> Unit) {
+private fun StatusCard(status: RelayStatus, limitReached: Boolean, onStart: () -> Unit, onStop: () -> Unit) {
     SectionCard(stringResource(R.string.status_title)) {
         if (status.running) {
             OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_stop)) }
@@ -214,8 +218,19 @@ private fun StatusCard(status: RelayStatus, onStart: () -> Unit, onStop: () -> U
             InfoRow(stringResource(R.string.throughput_label), "↓ ${formatRate(status.downRate)}  ↑ ${formatRate(status.upRate)}")
             InfoRow(stringResource(R.string.since_start_label), "↓ ${formatBytes(status.totalDown)}  ↑ ${formatBytes(status.totalUp)}")
         } else {
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_start)) }
-            Note(stringResource(R.string.not_running_hint))
+            // Starting would only stop again at the first usage check, so explain instead.
+            Button(onClick = onStart, enabled = !limitReached, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_start))
+            }
+            if (limitReached) {
+                Text(
+                    stringResource(R.string.limit_reached_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else {
+                Note(stringResource(R.string.not_running_hint))
+            }
         }
     }
 }
@@ -224,6 +239,7 @@ private fun StatusCard(status: RelayStatus, onStart: () -> Unit, onStop: () -> U
 private fun WifiCard(
     status: RelayStatus,
     settings: SettingsState,
+    limitReached: Boolean,
     permissionDenied: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -233,7 +249,9 @@ private fun WifiCard(
     SectionCard(stringResource(R.string.wifi_title)) {
         when (status.wifiState) {
             WifiState.OFF, WifiState.FAILED -> {
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wifi_start)) }
+                Button(onClick = onStart, enabled = !limitReached, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wifi_start))
+                }
                 if (status.wifiState == WifiState.FAILED) Note(stringResource(R.string.wifi_failed, status.wifiError.orEmpty()))
                 if (permissionDenied) Note(stringResource(R.string.wifi_permission_denied))
             }

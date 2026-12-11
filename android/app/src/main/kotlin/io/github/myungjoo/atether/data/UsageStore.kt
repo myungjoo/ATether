@@ -11,6 +11,15 @@ data class UsageSnapshot(val todayUp: Long, val todayDown: Long, val monthUp: Lo
     val month: Long get() = monthUp + monthDown
 }
 
+const val MB = 1024L * 1024L
+
+/** True when a daily or monthly limit is used up and sharing must stop (or not start). */
+fun SettingsState.limitReached(usage: UsageSnapshot): Boolean =
+    autoStop && (
+        (dailyLimitMb > 0 && usage.today >= dailyLimitMb * MB) ||
+            (monthlyLimitMb > 0 && usage.month >= monthlyLimitMb * MB)
+        )
+
 /**
  * Relayed bytes per day (design §4.2): SharedPreferences key `d:yyyy-MM-dd` holds "up,down". Month
  * totals are sums of the days. Additions are kept in memory and written by [flush]. Keys `w:<period>`

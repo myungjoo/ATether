@@ -22,6 +22,7 @@ import androidx.core.content.IntentCompat
 import io.github.myungjoo.atether.BuildConfig
 import io.github.myungjoo.atether.R
 import io.github.myungjoo.atether.app
+import io.github.myungjoo.atether.data.MB
 import io.github.myungjoo.atether.relay.Link
 import io.github.myungjoo.atether.relay.LogLevel
 import io.github.myungjoo.atether.relay.ProxyServer
@@ -421,8 +422,13 @@ class RelayService : Service() {
         wifiListener?.close()
         proxy?.close()
         wifiLock?.let { if (it.isHeld) it.release() }
+        val stopMessage = if (stopNotice == NoticeCode.USAGE_LIMIT) {
+            "usage limit reached; sharing stopped on the phone"
+        } else {
+            "sharing stopped on the phone"
+        }
         sessions.forEach {
-            it.notice(stopNotice, "sharing stopped on the phone")
+            it.notice(stopNotice, stopMessage)
             it.stop()
         }
         tracker.stop()
@@ -454,7 +460,6 @@ class RelayService : Service() {
         const val RELAY_PORT = 28900
         const val PROXY_PORT = 28901
         private const val BIND_ATTEMPTS = 10
-        private const val MB = 1024L * 1024L
         private const val WAKE_LOCK_MS = 60 * 60 * 1000L
         private const val STOP_GRACE_MS = 600L
 

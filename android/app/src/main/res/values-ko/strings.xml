@@ -7,6 +7,7 @@
     <string name="action_start">공유 시작</string>
     <string name="action_stop">공유 중지</string>
     <string name="not_running_hint">공유를 시작한 뒤 USB 케이블로 PC를 연결하고 ATether 호스트 클라이언트를 실행하세요. 호스트 클라이언트가 실행 중일 때 케이블을 꽂아도 공유가 시작됩니다.</string>
+    <string name="limit_reached_hint">사용 한도에 도달해 공유를 시작할 수 없습니다. 아래 사용량에서 한도를 늘리거나 비우거나, ‘한도에 도달하면 공유 중지’를 끄세요.</string>
     <string name="cellular_label">모바일 데이터</string>
     <string name="cellular_available">사용 가능</string>
     <string name="cellular_available_families">사용 가능 (%1$s)</string>

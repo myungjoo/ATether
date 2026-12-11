@@ -9,6 +9,7 @@
     <string name="action_start">Start sharing</string>
     <string name="action_stop">Stop sharing</string>
     <string name="not_running_hint">Start sharing, connect the PC with a USB cable and run the ATether host client. Plugging the cable in with the host client running also starts sharing.</string>
+    <string name="limit_reached_hint">The usage limit is reached, so sharing cannot start. Raise or clear the limit under Usage, or turn off “Stop sharing at the limit”.</string>
     <string name="cellular_label">Cellular</string>
     <string name="cellular_available">Available</string>
     <string name="cellular_available_families">Available (%1$s)</string>
