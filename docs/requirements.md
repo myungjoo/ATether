@@ -1,6 +1,6 @@
 # Requirements: ATether
 
-Status: Draft v0.3 (2026-12-11). Requirements refinement in progress. D-1, D-2, D-4 and D-6 are decided; the rest are listed in §10.
+Status: v0.4 (2026-12-11). All decisions in §10 are taken; the design is in [design.md](design.md) and the wire protocol in [protocol.md](protocol.md).
 
 ## 1. Background
 
@@ -70,7 +70,7 @@ Priorities: MUST, SHOULD, MAY.
 - **FR-C4** MUST: Relay TCP to any port, to IPv4 and IPv6 destinations.
 - **FR-C5** MUST: Relay UDP (DNS, QUIC/HTTP3, games, voice and video calls).
 - **FR-C6** MUST: Resolve DNS on the phone over cellular. Host DNS queries never reach a resolver chosen by the host OS without passing through the relay.
-- **FR-C7** SHOULD: Relay ICMP echo (ping) where Android allows unprivileged ICMP sockets; otherwise report it as unsupported.
+- **FR-C7** SHOULD: Relay ICMP echo (ping) where Android allows unprivileged ICMP sockets; otherwise report it as unsupported. Deferred: not in the first release.
 - **FR-C8** MUST: Show live status: link state, connected clients, upload and download throughput, bytes this session.
 - **FR-C9** MUST: Keep usage totals per day and per month (bytes up and down), stored on the phone.
 - **FR-C10** SHOULD: Optional daily and monthly usage limits with a warning and an automatic stop, so the user stays within the plan's regular-data or fair-use limits.
@@ -87,7 +87,7 @@ Priorities: MUST, SHOULD, MAY.
 - **FR-U6** MUST: When sharing stops or the link drops, the host's original network configuration (routes, DNS) is restored; no dead default route is left behind.
 - **FR-U7** SHOULD: The phone charges while connected.
 - **FR-U8** MUST: The phone app opens automatically when the host client puts the phone into accessory mode (accessory filter in the manifest). The user approves "always open with this app" once; after that no tap on the phone is needed.
-- **FR-U9** MUST: One-time host setup is scripted: on Windows, bind the WinUSB driver to the Android accessory USB IDs (`18D1:2D00`, `18D1:2D01`), which needs administrator rights once; on macOS, no driver, but the virtual interface and route changes need administrator rights (privileged helper).
+- **FR-U9** MUST: One-time host setup is documented and minimal. To switch the phone into accessory mode, the host must send USB control requests to the phone while Windows has it bound to the MTP driver. On Windows the host client therefore uses the UsbDk filter driver (signed, Apache-2.0), installed once with administrator rights; it reaches the phone in both modes without replacing the MTP driver. Without UsbDk, the fallback is binding WinUSB with Zadig to the phone's interface and to the accessory IDs (`18D1:2D00`, `18D1:2D01`), which disables MTP file transfer on that PC. On macOS no driver is needed; the virtual interface and route changes need administrator rights (`sudo`).
 - **FR-U10** MUST: The USB link multiplexes all flows over one bulk pipe with per-flow flow control, so a bulk download does not stall interactive flows (no head-of-line blocking across flows).
 
 ### 6.3 v2: Wi-Fi
@@ -95,10 +95,10 @@ Priorities: MUST, SHOULD, MAY.
 - **FR-W1** MUST: The phone provides a Wi-Fi network for clients without the system Mobile Hotspot (C-1). Default approach: a Wi-Fi Direct group with the phone as group owner, which clients join like a normal access point ("legacy client"). Alternative: Local-Only Hotspot (D-5).
 - **FR-W2** SHOULD: The SSID and passphrase stay the same across sessions (Wi-Fi Direct allows a `DIRECT-xy-…` name with a chosen passphrase); 5 GHz preferred.
 - **FR-W3** MUST: Clients running the host client (PCs) get the same system-wide capture as in v1, carried over the Wi-Fi link.
-- **FR-W4** MUST: Clients without the host client (phones, tablets, other laptops) can use the relay through a proxy setting (D-6): an HTTP proxy with CONNECT and a PAC file, which phones and tablets can set in their Wi-Fi settings, and SOCKS5 for desktop apps. Known limits of this mode: TCP only (no UDP, so no QUIC or most games and calls), and apps that ignore the system proxy do not work. Devices that support neither the host client nor a proxy are out of scope.
+- **FR-W4** MUST: Clients without the host client (phones, tablets, other laptops) can use the relay through a proxy setting (D-6): an HTTP proxy with CONNECT and a PAC file, which phones and tablets can set in their Wi-Fi settings, and SOCKS5 for desktop apps. Known limits of this mode: TCP only (no UDP, so no QUIC or most games and calls), and apps that ignore the system proxy do not work. Devices that support neither the host client nor a proxy are out of scope. Access control for this mode: by default the Wi-Fi passphrase (only group members reach the proxy); optionally a username and password (SOCKS5 username/password, HTTP `Proxy-Authorization: Basic`) for clients that support it.
 - **FR-W5** MUST: At least 4 clients at the same time.
 - **FR-W6** SHOULD: USB and Wi-Fi links can be used at the same time.
-- **FR-W7** MUST: The Wi-Fi link uses WPA2 or WPA3, and the relay still requires client authentication (FR-C11).
+- **FR-W7** MUST: The Wi-Fi link uses WPA2 or WPA3. Host clients still authenticate (FR-C11); proxy-mode clients are controlled as described in FR-W4.
 - **FR-W8** MUST: The host client's routes exclude the Wi-Fi link's own subnet, so the tunnel does not loop into itself.
 
 ## 7. Non-functional requirements
@@ -152,13 +152,13 @@ During each test, also note whether the phone shows any tethering or hotspot ind
 |---|---|---|---|---|
 | D-1 | USB transport | ADB / AOA / both | ADB first, AOA before v1 is done | **AOA only, from the start** (2026-12-11) |
 | D-2 | Host OSes | Windows / plus macOS / plus Linux | Windows only for v1 | **Windows and macOS** (2026-12-11) |
-| D-3 | Host capture | System-wide (virtual interface) / proxy only | System-wide, with proxy as fallback | proposed |
+| D-3 | Host capture | System-wide (virtual interface) / proxy only | System-wide, with proxy as fallback | **System-wide (TUN), SOCKS5 fallback** (design) |
 | D-4 | Stealth level | Re-origination only / plus traffic hygiene / plus encrypted exit tunnel | Plus hygiene | **Re-origination plus traffic hygiene**; exit tunnel out of scope (2026-12-11) |
-| D-5 | v2 Wi-Fi method | Wi-Fi Direct group / Local-Only Hotspot | Wi-Fi Direct (stable SSID, 5 GHz), subject to S-4 | proposed |
+| D-5 | v2 Wi-Fi method | Wi-Fi Direct group / Local-Only Hotspot | Wi-Fi Direct (stable SSID, 5 GHz), subject to S-4 | **Wi-Fi Direct group** (design) |
 | D-6 | v2 clients | PCs with host client / plus proxy-capable devices / plus devices without proxy support | PCs plus proxy-capable devices | **PCs with host client plus proxy-capable devices** (2026-12-11) |
-| D-7 | minSdk | 29 / 33 / latest | 29 | proposed |
-| D-8 | Implementation stack | Phone: Kotlin (optionally a Rust core). Host (Windows and macOS): Go (wireguard-go TUN + gVisor netstack + libusb) or Rust (tun + smoltcp + rusb) | Decide in the design phase | open |
-| D-9 | Carrier scope | SKT only / SKT, KT and LG U+ | Carrier-independent design; SKT verified for each release; KT and LG U+ verified from user reports (NFR-1 results) | proposed |
+| D-7 | minSdk | 29 / 33 / latest | 29 | **29, targetSdk 36** (design) |
+| D-8 | Implementation stack | Phone: Kotlin (optionally a Rust core). Host (Windows and macOS): Go (wireguard-go TUN + gVisor netstack + libusb) or Rust (tun + smoltcp + rusb) | Decide in the design phase | **Phone: Kotlin (pure-JVM relay core). Host: Rust** (design) |
+| D-9 | Carrier scope | SKT only / SKT, KT and LG U+ | Carrier-independent design; SKT verified for each release; KT and LG U+ verified from user reports (NFR-1 results) | **Carrier-independent; SKT reference** (design) |
 
 ## 11. Sources
 
