@@ -11,7 +11,7 @@
     <string name="not_running_hint">Start sharing, connect the PC with a USB cable and run the ATether host client. Plugging the cable in with the host client running also starts sharing.</string>
     <string name="cellular_label">Cellular</string>
     <string name="cellular_available">Available</string>
-    <string name="cellular_available_v6">Available, IPv6</string>
+    <string name="cellular_available_families">Available (%1$s)</string>
     <string name="cellular_unavailable">Not available</string>
     <string name="usb_label">USB</string>
     <string name="usb_none">Not connected</string>

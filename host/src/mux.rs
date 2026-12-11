@@ -525,14 +525,22 @@ impl Inner {
     }
 
     fn close(&self, reason: &str) {
-        let first = self
-            .closed
-            .send_if_modified(|c| !std::mem::replace(c, true));
+        // Store the reason before waking `closed()` waiters, under the same lock they read it
+        // with, so they never see the flag without the reason.
+        let first = {
+            let mut stored = lock(&self.close_reason);
+            let first = self
+                .closed
+                .send_if_modified(|c| !std::mem::replace(c, true));
+            if first {
+                *stored = Some(reason.to_string());
+            }
+            first
+        };
         if !first {
             return;
         }
         tracing::debug!("session closed: {reason}");
-        *lock(&self.close_reason) = Some(reason.to_string());
         lock(&self.pending_opens).clear();
         lock(&self.pending_dns).clear();
         let streams: Vec<_> = lock(&self.streams).drain().map(|(_, s)| s).collect();

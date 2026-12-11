@@ -196,8 +196,10 @@ private fun StatusCard(status: RelayStatus, onStart: () -> Unit, onStop: () -> U
     SectionCard(stringResource(R.string.status_title)) {
         if (status.running) {
             OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_stop)) }
+            val families = listOfNotNull("IPv4".takeIf { status.ipv4 }, "IPv6".takeIf { status.ipv6 }).joinToString(" + ")
             val cellular = if (!status.cellular) stringResource(R.string.cellular_unavailable)
-            else if (status.ipv6) stringResource(R.string.cellular_available_v6) else stringResource(R.string.cellular_available)
+            else if (families.isEmpty()) stringResource(R.string.cellular_available)
+            else stringResource(R.string.cellular_available_families, families)
             InfoRow(stringResource(R.string.cellular_label), cellular)
             val usb = when {
                 status.usbHost != null -> status.usbHost

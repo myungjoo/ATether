@@ -51,6 +51,7 @@ enum class WifiState { OFF, STARTING, ON, FAILED }
 data class RelayStatus(
     val running: Boolean = false,
     val cellular: Boolean = false,
+    val ipv4: Boolean = false,
     val ipv6: Boolean = false,
     val usbLinked: Boolean = false,
     val usbHost: String? = null,
@@ -377,6 +378,7 @@ class RelayService : Service() {
         val status = RelayStatus(
             running = true,
             cellular = tracker.network != null,
+            ipv4 = tracker.ipv4,
             ipv6 = tracker.ipv6,
             usbLinked = usb != null,
             usbHost = usb?.takeIf { it.isEstablished }?.clientName,

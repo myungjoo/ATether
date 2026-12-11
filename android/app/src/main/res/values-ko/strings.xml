@@ -9,7 +9,7 @@
     <string name="not_running_hint">공유를 시작한 뒤 USB 케이블로 PC를 연결하고 ATether 호스트 클라이언트를 실행하세요. 호스트 클라이언트가 실행 중일 때 케이블을 꽂아도 공유가 시작됩니다.</string>
     <string name="cellular_label">모바일 데이터</string>
     <string name="cellular_available">사용 가능</string>
-    <string name="cellular_available_v6">사용 가능, IPv6</string>
+    <string name="cellular_available_families">사용 가능 (%1$s)</string>
     <string name="cellular_unavailable">사용 불가</string>
     <string name="usb_label">USB</string>
     <string name="usb_none">연결 안 됨</string>
