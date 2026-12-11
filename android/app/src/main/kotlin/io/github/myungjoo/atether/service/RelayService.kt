@@ -112,6 +112,7 @@ class RelayService : Service() {
     override fun onCreate() {
         super.onCreate()
         goForeground()
+        app.pairing.clearDenials()
         tracker = CellularTracker(this) { network -> handler.post { onCellularChanged(network) } }
         tracker.start()
         io = UpstreamIo(AndroidPlatform(tracker), app.logs)

@@ -30,6 +30,10 @@ class PairingRepository(private val context: Context) : PairingStore {
     private val _pending = MutableStateFlow<PendingApproval?>(null)
     val pending: StateFlow<PendingApproval?> = _pending
 
+    // Client id (hex) to when the user denied it. A denied host client retries on its own, and
+    // must not bring the dialog back every time.
+    private val denied = HashMap<String, Long>()
+
     init {
         // Requests live only in memory: a notification left over from an earlier process is stale.
         Notifications.cancelPairing(context)
@@ -48,6 +52,12 @@ class PairingRepository(private val context: Context) : PairingStore {
     }
 
     override fun requestApproval(request: PairingRequest, decide: (Boolean) -> Unit) {
+        val id = Bytes.hex(request.clientId)
+        val deniedAt = synchronized(denied) { denied[id] }
+        if (deniedAt != null && System.currentTimeMillis() - deniedAt < DENY_QUIET_MS) {
+            decide(false)
+            return
+        }
         // One request at a time: an older one is denied.
         _pending.value?.decide(false)
         _pending.value = PendingApproval(request, decide)
@@ -72,11 +82,19 @@ class PairingRepository(private val context: Context) : PairingStore {
         val p = _pending.value ?: return
         _pending.value = null
         Notifications.cancelPairing(context)
+        if (!approved) synchronized(denied) { denied[Bytes.hex(p.request.clientId)] = System.currentTimeMillis() }
         p.decide(approved)
     }
+
+    /** Forget denials, e.g. when the user starts sharing again and may want to pair after all. */
+    fun clearDenials() = synchronized(denied) { denied.clear() }
 
     fun remove(clientId: String) {
         prefs.edit { remove(clientId) }
         _hosts.value = load()
+    }
+
+    private companion object {
+        const val DENY_QUIET_MS = 5 * 60 * 1000L
     }
 }
