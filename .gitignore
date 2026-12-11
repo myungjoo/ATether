@@ -1,0 +1,19 @@
+# Android / Gradle
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/local.properties
+android/.idea/
+*.iml
+*.apk
+*.aab
+captures/
+
+# Rust
+host/target/
+
+# OS / editors / drivers
+.DS_Store
+Thumbs.db
+.vscode/
+NVIDIA Corporation/
