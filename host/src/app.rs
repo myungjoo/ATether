@@ -17,7 +17,7 @@ use crate::link::usb::{AccessoryStrings, UsbConnector};
 use crate::link::{tcp, Link};
 use crate::mux::{HandshakeError, HandshakeEvent, Session, SessionConfig, Stats};
 use crate::netcfg::NetConfig;
-use crate::proto::caps;
+use crate::proto::{caps, notice_code};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinkSpec {
@@ -257,7 +257,12 @@ pub async fn run(cfg: AppConfig, shared: Arc<Shared>) -> anyhow::Result<()> {
                 reason = session.closed() => break Some(reason),
                 _ = wake(&mut quit, &mut enabled) => break None,
                 Ok(()) = notices.changed() => {
-                    let text = notices.borrow_and_update().as_ref().map(|n| n.message.clone());
+                    // Once mobile data is back, the earlier "lost" notice no longer applies.
+                    let text = notices
+                        .borrow_and_update()
+                        .as_ref()
+                        .filter(|n| n.code != notice_code::UPSTREAM_AVAILABLE)
+                        .map(|n| n.message.clone());
                     shared.notice.send_replace(text);
                 }
             }

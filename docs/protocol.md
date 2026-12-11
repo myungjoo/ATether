@@ -198,7 +198,7 @@ Payload: the DNS response message in wire format, resolved by the phone over cel
 ## 6. Control
 
 - **PING (0x30)** and **PONG (0x31)**: payload of at most 64 opaque bytes, echoed. The host sends `PING` every 5 s. Either side treats 20 s without receiving any frame as a dead link and drops the session.
-- **NOTICE (0x40)**: `code u8 | message (UTF-8)`. Codes: 1 upstream network lost, 2 upstream network available, 3 usage warning, 4 usage limit reached (sharing stops), 5 sharing stopped on the phone.
+- **NOTICE (0x40)**: `code u8 | message (UTF-8)`. Codes: 1 upstream network lost, 2 upstream network available, 3 usage warning, 4 usage limit reached (sharing stops), 5 sharing stopped on the phone. The relay should always send a message; a host shows the code's own description when the message is empty.
 - **GOAWAY (0x41)**: `reason u8` (0 = normal, 1 = error). The sender ends the session; the receiver resets all streams.
 - **PAD (0x7F)**: any payload; ignored.
 

@@ -66,6 +66,15 @@ pub mod reset_reason {
     pub const UPSTREAM_LOST: u8 = 3;
 }
 
+/// NOTICE codes.
+pub mod notice_code {
+    pub const UPSTREAM_LOST: u8 = 1;
+    pub const UPSTREAM_AVAILABLE: u8 = 2;
+    pub const USAGE_WARNING: u8 = 3;
+    pub const USAGE_LIMIT: u8 = 4;
+    pub const STOPPED: u8 = 5;
+}
+
 pub const PROTO_TCP: u8 = 1;
 pub const PROTO_UDP: u8 = 2;
 
@@ -507,10 +516,27 @@ pub fn open_status_text(status: u8) -> &'static str {
     }
 }
 
-/// Parse a NOTICE payload: (code, message).
+/// Parse a NOTICE payload: (code, message). An empty message is replaced by the code's
+/// description, so the user always gets readable text.
 pub fn parse_notice(payload: &[u8]) -> Result<(u8, String), FramingError> {
     let (code, msg) = payload.split_first().ok_or(malformed("NOTICE"))?;
-    Ok((*code, String::from_utf8_lossy(msg).into_owned()))
+    let message = String::from_utf8_lossy(msg).trim().to_string();
+    if message.is_empty() {
+        return Ok((*code, notice_text(*code).to_string()));
+    }
+    Ok((*code, message))
+}
+
+/// Default text for a NOTICE code.
+pub fn notice_text(code: u8) -> &'static str {
+    match code {
+        notice_code::UPSTREAM_LOST => "the phone lost its mobile data connection",
+        notice_code::UPSTREAM_AVAILABLE => "the phone's mobile data connection is back",
+        notice_code::USAGE_WARNING => "the phone's sharing usage limit is nearly reached",
+        notice_code::USAGE_LIMIT => "the phone's sharing usage limit was reached",
+        notice_code::STOPPED => "sharing stopped on the phone",
+        _ => "notice from the phone",
+    }
 }
 
 type HmacSha256 = Hmac<Sha256>;
@@ -714,5 +740,18 @@ mod tests {
         let s = "가".repeat(30); // 90 bytes
         let t = truncate_utf8(&s, 64);
         assert!(t.len() <= 64 && t.len().is_multiple_of(3));
+    }
+
+    #[test]
+    fn empty_notice_message_gets_the_code_text() {
+        assert_eq!(
+            parse_notice(&[notice_code::UPSTREAM_LOST]).unwrap(),
+            (1, "the phone lost its mobile data connection".to_string())
+        );
+        assert_eq!(
+            parse_notice(b"\x05sharing stopped on the phone").unwrap(),
+            (5, "sharing stopped on the phone".to_string())
+        );
+        assert!(parse_notice(&[]).is_err());
     }
 }

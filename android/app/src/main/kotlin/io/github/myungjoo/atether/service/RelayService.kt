@@ -316,9 +316,10 @@ class RelayService : Service() {
     // ---- cellular, usage, status ---------------------------------------------------------------
 
     private fun onCellularChanged(network: Network?) {
-        log(LogLevel.INFO, if (network == null) "cellular network lost" else "cellular network available")
+        val message = if (network == null) "cellular network lost" else "cellular network available"
+        log(LogLevel.INFO, message)
         val code = if (network == null) NoticeCode.UPSTREAM_LOST else NoticeCode.UPSTREAM_AVAILABLE
-        sessions.forEach { it.notice(code, "") }
+        sessions.forEach { it.notice(code, message) }
         publish()
     }
 
