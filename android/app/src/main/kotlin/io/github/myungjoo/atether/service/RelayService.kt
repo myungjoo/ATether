@@ -104,6 +104,9 @@ class RelayService : Service() {
     private var lastUp = 0L
     private var lastDown = 0L
     private var ticks = 0
+
+    /** The text of the status notification as last posted, to skip reposting the same one every second. */
+    private var postedStatus: String? = null
     private var stopping = false
     private var stopNotice = NoticeCode.STOPPED
 
@@ -159,8 +162,10 @@ class RelayService : Service() {
 
     /** Required after every startForegroundService(). */
     private fun goForeground() {
-        val status = RelayState.status.value.takeIf { it.running }
-        startForeground(Notifications.STATUS_ID, statusNotification(status), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        val text = statusText(RelayState.status.value.takeIf { it.running })
+        startForeground(Notifications.STATUS_ID, statusNotification(text), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        // Without the permission the notification is not shown; post it again once it is granted.
+        postedStatus = text.takeIf { Notifications.enabled(this) }
     }
 
     // ---- sessions ------------------------------------------------------------------------------
@@ -398,14 +403,18 @@ class RelayService : Service() {
             totalDown = config.total.downBytes,
         )
         RelayState.mutable.value = status
-        Notifications.notify(this, Notifications.STATUS_ID, statusNotification(status))
+        val text = statusText(status)
+        if (text != postedStatus && Notifications.notify(this, Notifications.STATUS_ID, statusNotification(text))) {
+            postedStatus = text
+        }
     }
 
-    private fun statusNotification(status: RelayStatus?): Notification {
-        val text = if (status == null || status.clients == 0) getString(R.string.notif_idle)
+    private fun statusText(status: RelayStatus?): String =
+        if (status == null || status.clients == 0) getString(R.string.notif_idle)
         else getString(R.string.notif_text, status.clients, formatRate(status.downRate), formatRate(status.upRate))
-        return Notifications.status(this, getString(R.string.notif_title), text)
-    }
+
+    private fun statusNotification(text: String): Notification =
+        Notifications.status(this, getString(R.string.notif_title), text)
 
     private fun stopSharing() {
         if (stopping) return

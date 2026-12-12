@@ -84,8 +84,13 @@ object Notifications {
         notify(context, ALERT_ID, n)
     }
 
-    fun notify(context: Context, id: Int, n: Notification) {
-        val nm = context.getSystemService(NotificationManager::class.java)
-        if (nm.areNotificationsEnabled()) nm.notify(id, n)
+    fun enabled(context: Context): Boolean =
+        context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    /** Returns false when the user has not allowed notifications. */
+    fun notify(context: Context, id: Int, n: Notification): Boolean {
+        if (!enabled(context)) return false
+        context.getSystemService(NotificationManager::class.java).notify(id, n)
+        return true
     }
 }
