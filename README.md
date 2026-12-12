@@ -39,7 +39,7 @@ Details: [requirements](docs/requirements.md), [design](docs/design.md), [link p
 
 ### PC
 
-Set up `atether` as described in [host/README.md](host/README.md): on Windows, install UsbDk once and put `wintun.dll` next to `atether.exe`; on macOS, run it with `sudo`.
+Set up `atether` as described in [host/README.md](host/README.md): on Windows, install UsbDk once (restart afterwards, and read the blue screen warning there) and put `wintun.dll` next to `atether.exe`; on macOS, run it with `sudo`.
 
 ### USB
 

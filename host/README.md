@@ -27,7 +27,16 @@ cargo test
 2. **UsbDk** (USB link). Windows binds the phone to its MTP driver, which libusb cannot use to
    switch the phone into accessory mode. Install UsbDk once from
    <https://github.com/daynix/UsbDk/releases> (signed MSI). It lets `atether` reach the phone
-   without replacing the MTP driver.
+   without replacing the MTP driver. **Restart Windows after installing it, before you
+   connect the phone.**
+
+   > **Warning:** UsbDk is a kernel driver, last released in 2020. We have seen one Windows
+   > blue screen (`PAGE_FAULT_IN_NONPAGED_AREA` in `Wdf01000.sys`) when a phone was unplugged
+   > and plugged back in, on Windows 11 with UsbDk 1.0.22 installed minutes earlier and no
+   > restart since. The crash dump does not show which driver was at fault, so UsbDk is
+   > suspected, not confirmed, and a restart may not prevent it. Save your work before
+   > reconnecting the phone. If it happens to you, uninstall UsbDk, restart, and use
+   > `--link wifi` or the WinUSB setup below.
 
    Without UsbDk: bind WinUSB with [Zadig](https://zadig.akeo.ie/) to the phone's interface
    and, after the first switch, to the accessory device (`18D1:2D00` or `18D1:2D01`). MTP file
