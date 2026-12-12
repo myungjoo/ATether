@@ -34,8 +34,13 @@
     <string name="wifi_host_address">Host client address</string>
     <string name="wifi_proxy">Proxy (HTTP, SOCKS5)</string>
     <string name="wifi_pac">Automatic proxy (PAC) URL</string>
-    <string name="wifi_regenerate">New password</string>
-    <string name="wifi_password_note">A new password applies the next time Wi-Fi sharing starts. Devices without the host client use the proxy address (or the PAC URL) in their Wi-Fi settings; they get TCP only.</string>
+    <string name="wifi_regenerate">Generate a password</string>
+    <string name="wifi_edit">Edit network name and password</string>
+    <string name="wifi_ssid_rule">Wi-Fi Direct names always start with DIRECT-. Next come two English letters or digits, then anything, up to 32 bytes in total.</string>
+    <string name="wifi_password_rule">8 to 63 English letters, digits or symbols.</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="wifi_password_note">A new name or password applies the next time Wi-Fi sharing starts. Devices without the host client use the proxy address (or the PAC URL) in their Wi-Fi settings; they get TCP only.</string>
     <string name="proxy_auth">Require a proxy username and password</string>
     <string name="proxy_user">Username</string>
     <string name="proxy_password">Password</string>

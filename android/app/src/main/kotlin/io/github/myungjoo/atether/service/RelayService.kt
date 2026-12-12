@@ -254,7 +254,8 @@ class RelayService : Service() {
         val controller = WifiDirectController(this, wifiCallbacks)
         wifi = controller
         publish()
-        controller.start(app.settings.state.value.wifiPassphrase)
+        val settings = app.settings.state.value
+        controller.start(settings.wifiName, settings.wifiPassphrase)
     }
 
     private val wifiCallbacks = object : WifiDirectController.Listener {

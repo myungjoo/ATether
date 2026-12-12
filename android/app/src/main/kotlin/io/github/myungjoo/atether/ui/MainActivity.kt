@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import androidx.core.content.ContextCompat
 import io.github.myungjoo.atether.R
 import io.github.myungjoo.atether.app
 import io.github.myungjoo.atether.data.PairedHost
+import io.github.myungjoo.atether.data.Settings
 import io.github.myungjoo.atether.data.SettingsState
 import io.github.myungjoo.atether.data.UsageSnapshot
 import io.github.myungjoo.atether.data.limitReached
@@ -148,7 +150,6 @@ private fun MainScreen(resumes: Int) {
                     else wifiPermission.launch(WifiDirectController.permissions())
                 },
                 onStop = { RelayService.command(context, RelayService.ACTION_WIFI_STOP) },
-                onRegenerate = { app.settings.regeneratePassphrase() },
                 onSettings = app.settings::update,
             )
             UsageCard(usage, settings, app.settings::update)
@@ -243,7 +244,6 @@ private fun WifiCard(
     permissionDenied: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    onRegenerate: () -> Unit,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
 ) {
     SectionCard(stringResource(R.string.wifi_title)) {
@@ -278,10 +278,21 @@ private fun WifiCard(
             }
         }
         if (status.wifiState != WifiState.ON) {
-            InfoRow(stringResource(R.string.wifi_ssid), WifiDirectController.NETWORK_NAME)
+            InfoRow(stringResource(R.string.wifi_ssid), settings.wifiName)
             InfoRow(stringResource(R.string.wifi_password), settings.wifiPassphrase)
         }
-        TextButton(onClick = onRegenerate) { Text(stringResource(R.string.wifi_regenerate)) }
+        var editing by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { editing = true }) { Text(stringResource(R.string.wifi_edit)) }
+        if (editing) {
+            WifiEditDialog(
+                settings,
+                onDismiss = { editing = false },
+                onSave = { name, passphrase ->
+                    onSettings { it.copy(wifiName = name, wifiPassphrase = passphrase) }
+                    editing = false
+                },
+            )
+        }
         Note(stringResource(R.string.wifi_password_note))
         SwitchRow(stringResource(R.string.proxy_auth), settings.proxyAuth) { v -> onSettings { it.copy(proxyAuth = v) } }
         if (settings.proxyAuth) {
@@ -303,6 +314,49 @@ private fun WifiCard(
             Note(stringResource(R.string.proxy_auth_note))
         }
     }
+}
+
+@Composable
+private fun WifiEditDialog(settings: SettingsState, onDismiss: () -> Unit, onSave: (name: String, passphrase: String) -> Unit) {
+    var suffix by rememberSaveable { mutableStateOf(settings.wifiName.removePrefix(WifiDirectController.NAME_PREFIX)) }
+    var passphrase by rememberSaveable { mutableStateOf(settings.wifiPassphrase) }
+    val name = WifiDirectController.NAME_PREFIX + suffix.trim()
+    val nameOk = WifiDirectController.isValidName(name)
+    val passphraseOk = WifiDirectController.isValidPassphrase(passphrase)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wifi_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = suffix,
+                    onValueChange = { suffix = it },
+                    label = { Text(stringResource(R.string.wifi_ssid)) },
+                    prefix = { Text(WifiDirectController.NAME_PREFIX) },
+                    supportingText = { Text(stringResource(R.string.wifi_ssid_rule)) },
+                    isError = !nameOk,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = { Text(stringResource(R.string.wifi_password)) },
+                    supportingText = { Text(stringResource(R.string.wifi_password_rule)) },
+                    isError = !passphraseOk,
+                    singleLine = true,
+                    // Shown in clear text, as in the card; the type keeps the keyboard from learning or correcting it.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = { passphrase = Settings.newPassphrase() }) { Text(stringResource(R.string.wifi_regenerate)) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(name, passphrase) }, enabled = nameOk && passphraseOk) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

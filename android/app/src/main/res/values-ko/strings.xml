@@ -32,8 +32,13 @@
     <string name="wifi_host_address">호스트 클라이언트 주소</string>
     <string name="wifi_proxy">프록시 (HTTP, SOCKS5)</string>
     <string name="wifi_pac">자동 프록시(PAC) URL</string>
-    <string name="wifi_regenerate">새 비밀번호</string>
-    <string name="wifi_password_note">새 비밀번호는 다음에 Wi-Fi 공유를 시작할 때 적용됩니다. 호스트 클라이언트가 없는 기기는 Wi-Fi 설정에 프록시 주소(또는 PAC URL)를 넣어 사용하며, TCP만 됩니다.</string>
+    <string name="wifi_regenerate">비밀번호 자동 생성</string>
+    <string name="wifi_edit">네트워크 이름과 비밀번호 편집</string>
+    <string name="wifi_ssid_rule">Wi-Fi Direct 이름은 항상 DIRECT-로 시작합니다. 그 뒤 두 글자는 영문자나 숫자여야 하고, 이후는 자유입니다. 전체 32바이트(한글은 글자당 3바이트)까지 됩니다.</string>
+    <string name="wifi_password_rule">영문자, 숫자, 기호 8~63자</string>
+    <string name="action_save">저장</string>
+    <string name="action_cancel">취소</string>
+    <string name="wifi_password_note">새 이름과 비밀번호는 다음에 Wi-Fi 공유를 시작할 때 적용됩니다. 호스트 클라이언트가 없는 기기는 Wi-Fi 설정에 프록시 주소(또는 PAC URL)를 넣어 사용하며, TCP만 됩니다.</string>
     <string name="proxy_auth">프록시 사용자 이름과 비밀번호 요구</string>
     <string name="proxy_user">사용자 이름</string>
     <string name="proxy_password">비밀번호</string>

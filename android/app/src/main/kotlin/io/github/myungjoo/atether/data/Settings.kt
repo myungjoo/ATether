@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class SettingsState(
+    val wifiName: String,
     val wifiPassphrase: String,
     val proxyAuth: Boolean,
     val proxyUser: String,
@@ -30,6 +31,7 @@ class Settings(context: Context) {
     private fun load(): SettingsState {
         if (!prefs.contains(KEY_PASSPHRASE)) prefs.edit { putString(KEY_PASSPHRASE, newPassphrase()) }
         return SettingsState(
+            wifiName = prefs.getString("wifi_name", null) ?: DEFAULT_WIFI_NAME,
             wifiPassphrase = prefs.getString(KEY_PASSPHRASE, null)!!,
             proxyAuth = prefs.getBoolean("proxy_auth", false),
             proxyUser = prefs.getString("proxy_user", "").orEmpty(),
@@ -44,6 +46,7 @@ class Settings(context: Context) {
     fun update(change: (SettingsState) -> SettingsState) {
         val s = change(_state.value)
         prefs.edit {
+            putString("wifi_name", s.wifiName)
             putString(KEY_PASSPHRASE, s.wifiPassphrase)
             putBoolean("proxy_auth", s.proxyAuth)
             putString("proxy_user", s.proxyUser)
@@ -56,13 +59,12 @@ class Settings(context: Context) {
         _state.value = s
     }
 
-    fun regeneratePassphrase() = update { it.copy(wifiPassphrase = newPassphrase()) }
-
     companion object {
+        private const val DEFAULT_WIFI_NAME = "DIRECT-AT-ATether"
         private const val KEY_PASSPHRASE = "wifi_passphrase"
         private const val ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-        private fun newPassphrase(): String {
+        fun newPassphrase(): String {
             val random = SecureRandom()
             return String(CharArray(12) { ALPHABET[random.nextInt(ALPHABET.length)] })
         }

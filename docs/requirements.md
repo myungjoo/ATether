@@ -93,7 +93,7 @@ Priorities: MUST, SHOULD, MAY.
 ### 6.3 v2: Wi-Fi
 
 - **FR-W1** MUST: The phone provides a Wi-Fi network for clients without the system Mobile Hotspot (C-1). Default approach: a Wi-Fi Direct group with the phone as group owner, which clients join like a normal access point ("legacy client"). Alternative: Local-Only Hotspot (D-5).
-- **FR-W2** SHOULD: The SSID and passphrase stay the same across sessions (Wi-Fi Direct allows a `DIRECT-xy-…` name with a chosen passphrase); 5 GHz preferred.
+- **FR-W2** SHOULD: The SSID and passphrase stay the same across sessions (Wi-Fi Direct allows a `DIRECT-xy…` name with a chosen passphrase), and the user can edit both; 5 GHz preferred.
 - **FR-W3** MUST: Clients running the host client (PCs) get the same system-wide capture as in v1, carried over the Wi-Fi link.
 - **FR-W4** MUST: Clients without the host client (phones, tablets, other laptops) can use the relay through a proxy setting (D-6): an HTTP proxy with CONNECT and a PAC file, which phones and tablets can set in their Wi-Fi settings, and SOCKS5 for desktop apps. Known limits of this mode: TCP only (no UDP, so no QUIC or most games and calls), and apps that ignore the system proxy do not work. Devices that support neither the host client nor a proxy are out of scope. Access control for this mode: by default the Wi-Fi passphrase (only group members reach the proxy); optionally a username and password (SOCKS5 username/password, HTTP `Proxy-Authorization: Basic`) for clients that support it.
 - **FR-W5** MUST: At least 4 clients at the same time.

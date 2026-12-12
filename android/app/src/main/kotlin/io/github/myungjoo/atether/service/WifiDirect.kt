@@ -35,6 +35,7 @@ class WifiDirectController(private val context: Context, private val listener: L
 
     private val manager = context.getSystemService(WifiP2pManager::class.java)
     private var channel: WifiP2pManager.Channel? = null
+    private var networkName = ""
     private var passphrase = ""
     private var started = false
 
@@ -57,7 +58,7 @@ class WifiDirectController(private val context: Context, private val listener: L
     }
 
     @SuppressLint("MissingPermission") // checked by hasPermission() before start()
-    fun start(passphrase: String) {
+    fun start(networkName: String, passphrase: String) {
         if (!hasPermission(context)) {
             listener.onGroupFailed("permission denied")
             return
@@ -68,6 +69,7 @@ class WifiDirectController(private val context: Context, private val listener: L
             return
         }
         channel = ch
+        this.networkName = networkName
         this.passphrase = passphrase
         // Remove a leftover group first: createGroup fails while one exists. Listening starts after
         // that, so the old group's state is not taken for the new one.
@@ -89,7 +91,7 @@ class WifiDirectController(private val context: Context, private val listener: L
     @SuppressLint("MissingPermission") // checked in start()
     private fun create(ch: WifiP2pManager.Channel, preferFiveGhz: Boolean) {
         val config = WifiP2pConfig.Builder()
-            .setNetworkName(NETWORK_NAME)
+            .setNetworkName(networkName)
             .setPassphrase(passphrase)
             .setGroupOperatingBand(if (preferFiveGhz) WifiP2pConfig.GROUP_OWNER_BAND_5GHZ else WifiP2pConfig.GROUP_OWNER_BAND_AUTO)
             .enablePersistentMode(false)
@@ -116,8 +118,16 @@ class WifiDirectController(private val context: Context, private val listener: L
     }
 
     companion object {
-        /** Wi-Fi Direct group names must start with "DIRECT-" and two characters. */
-        const val NETWORK_NAME = "DIRECT-AT-ATether"
+        /** Every Wi-Fi Direct group name starts with this, followed by two ASCII letters or digits. */
+        const val NAME_PREFIX = "DIRECT-"
+        private val NAME_START = Regex("^$NAME_PREFIX[a-zA-Z0-9]{2}")
+
+        /** The rules of [WifiP2pConfig.Builder.setNetworkName], which throws on anything else. */
+        fun isValidName(name: String) =
+            NAME_START.containsMatchIn(name) && name.toByteArray().size <= 32 && name.none(Char::isISOControl)
+
+        /** A WPA2 passphrase: 8 to 63 printable ASCII characters. */
+        fun isValidPassphrase(passphrase: String) = passphrase.length in 8..63 && passphrase.all { it in ' '..'~' }
 
         /** The runtime permissions Wi-Fi Direct needs; the last one is the one that counts. */
         fun permissions(): Array<String> =

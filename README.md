@@ -50,7 +50,7 @@ Set up `atether` as described in [host/README.md](host/README.md): on Windows, i
 
 ### Wi-Fi
 
-1. In the app, start Wi-Fi sharing. It creates a Wi-Fi Direct network (`DIRECT-AT-ATether`) and shows its password.
+1. In the app, start Wi-Fi sharing. It creates a Wi-Fi Direct network (`DIRECT-AT-ATether`) and shows its password. You can edit both in the app; Wi-Fi Direct requires the name to start with `DIRECT-` and two letters or digits.
 2. On a PC: join that network, then run `atether --link wifi`.
 3. On phones, tablets and other devices without `atether`: join the network and set the Wi-Fi proxy to `192.168.49.1` port `28901`, or the automatic proxy (PAC) URL shown in the app. This mode carries TCP only.
 
