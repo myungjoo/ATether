@@ -8,12 +8,13 @@
     <string name="status_title">Sharing</string>
     <string name="action_start">Start sharing</string>
     <string name="action_stop">Stop sharing</string>
-    <string name="not_running_hint">Start sharing, connect the PC with a USB cable and run the ATether host client. Plugging the cable in with the host client running also starts sharing.</string>
+    <string name="not_running_hint">Start sharing, connect the PC with a USB cable and run the ATether host client. Plugging the cable in with the host client running also starts sharing. Sharing turns itself off after 2 minutes with nothing connected.</string>
     <string name="limit_reached_hint">The usage limit is reached, so sharing cannot start. Raise or clear the limit under Usage, or turn off “Stop sharing at the limit”.</string>
     <string name="cellular_label">Cellular</string>
     <string name="cellular_available">Available</string>
     <string name="cellular_available_families">Available (%1$s)</string>
     <string name="cellular_unavailable">Not available</string>
+    <string name="cellular_standby">Connects when needed</string>
     <string name="usb_label">USB</string>
     <string name="usb_none">Not connected</string>
     <string name="usb_waiting">Connected, waiting for the host client</string>
@@ -41,6 +42,9 @@
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="wifi_password_note">A new name or password applies the next time Wi-Fi sharing starts. Devices without the host client use the proxy address (or the PAC URL) in their Wi-Fi settings; they get TCP only.</string>
+    <string name="wifi_idle">Turn off Wi-Fi sharing when unused for</string>
+    <string name="wifi_idle_minutes">%1$d min</string>
+    <string name="wifi_idle_never">Never</string>
     <string name="proxy_auth">Require a proxy username and password</string>
     <string name="proxy_user">Username</string>
     <string name="proxy_password">Password</string>
@@ -77,6 +81,8 @@
     <string name="notif_idle">Waiting for a host client</string>
     <string name="notif_text">Clients: %1$d · ↓ %2$s ↑ %3$s</string>
     <string name="notif_stop">Stop</string>
+    <string name="notif_wifi_stopped_title">Wi-Fi sharing turned off</string>
+    <string name="notif_wifi_stopped_text">Nothing used it for %1$d minutes. Start it again in the app.</string>
     <string name="notif_pair_title">Pairing request</string>
     <string name="notif_pair_text">%1$s · code %2$s</string>
     <string name="notif_usage_warning_title">Usage limit almost reached</string>

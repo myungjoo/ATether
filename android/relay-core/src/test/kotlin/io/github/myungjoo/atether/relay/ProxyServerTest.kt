@@ -14,7 +14,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProxyServerTest {
-    private val io = UpstreamIo(FakePlatform(), RelayLog { _, _ -> })
+    private val platform = FakePlatform()
+    private val io = UpstreamIo(platform, RelayLog { _, _ -> })
     private val echo = EchoServer()
 
     @Volatile
@@ -64,6 +65,17 @@ class ProxyServerTest {
     private fun Socket.assertEchoes(text: String) {
         getOutputStream().write(text.toByteArray())
         assertEquals(text, String(getInputStream().readN(text.length)))
+    }
+
+    @Test
+    fun connectionBringsTheUpstreamUp() {
+        platform.available = false
+        platform.availableOnDemand = true
+        connect().use { s ->
+            s.getOutputStream().write("CONNECT 127.0.0.1:${echo.port} HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray())
+            assertTrue(s.getInputStream().readHeader()[0].startsWith("HTTP/1.1 200"))
+            s.assertEchoes("woken")
+        }
     }
 
     @Test

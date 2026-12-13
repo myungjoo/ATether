@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -151,6 +152,10 @@ private fun MainScreen(resumes: Int) {
                 },
                 onStop = { RelayService.command(context, RelayService.ACTION_WIFI_STOP) },
                 onSettings = app.settings::update,
+                onIdleMinutes = { minutes ->
+                    app.settings.update { it.copy(wifiIdleMinutes = minutes) }
+                    if (status.running) RelayService.command(context, RelayService.ACTION_CHECK_IDLE)
+                },
             )
             UsageCard(usage, settings, app.settings::update)
             HostsCard(hosts) { app.pairing.remove(it) }
@@ -202,7 +207,8 @@ private fun StatusCard(status: RelayStatus, limitReached: Boolean, onStart: () -
         if (status.running) {
             OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_stop)) }
             val families = listOfNotNull("IPv4".takeIf { status.ipv4 }, "IPv6".takeIf { status.ipv6 }).joinToString(" + ")
-            val cellular = if (!status.cellular) stringResource(R.string.cellular_unavailable)
+            val cellular = if (status.standby) stringResource(R.string.cellular_standby)
+            else if (!status.cellular) stringResource(R.string.cellular_unavailable)
             else if (families.isEmpty()) stringResource(R.string.cellular_available)
             else stringResource(R.string.cellular_available_families, families)
             InfoRow(stringResource(R.string.cellular_label), cellular)
@@ -245,6 +251,7 @@ private fun WifiCard(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onSettings: ((SettingsState) -> SettingsState) -> Unit,
+    onIdleMinutes: (Int) -> Unit,
 ) {
     SectionCard(stringResource(R.string.wifi_title)) {
         when (status.wifiState) {
@@ -294,6 +301,16 @@ private fun WifiCard(
             )
         }
         Note(stringResource(R.string.wifi_password_note))
+        Text(stringResource(R.string.wifi_idle), style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (minutes in listOf(5, 10, 30, 0)) {
+                FilterChip(
+                    selected = settings.wifiIdleMinutes == minutes,
+                    onClick = { onIdleMinutes(minutes) },
+                    label = { Text(if (minutes == 0) stringResource(R.string.wifi_idle_never) else stringResource(R.string.wifi_idle_minutes, minutes)) },
+                )
+            }
+        }
         SwitchRow(stringResource(R.string.proxy_auth), settings.proxyAuth) { v -> onSettings { it.copy(proxyAuth = v) } }
         if (settings.proxyAuth) {
             OutlinedTextField(

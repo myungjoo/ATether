@@ -238,6 +238,7 @@ class ProxyServer(
     // ---- common --------------------------------------------------------------------------------
 
     private fun connect(host: String, port: Int): SocketChannel {
+        io.platform.awaitUpstream()
         val addresses = literalAddress(host)?.let { listOf(it) } ?: io.platform.resolve(host)
         var last: Exception = UnknownHostException(host)
         for (address in addresses) {

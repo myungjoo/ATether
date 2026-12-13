@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 data class SettingsState(
     val wifiName: String,
     val wifiPassphrase: String,
+    /** Wi-Fi sharing stops after this long without use; 0: never. */
+    val wifiIdleMinutes: Int,
     val proxyAuth: Boolean,
     val proxyUser: String,
     val proxyPassword: String,
@@ -33,6 +35,7 @@ class Settings(context: Context) {
         return SettingsState(
             wifiName = prefs.getString("wifi_name", null) ?: DEFAULT_WIFI_NAME,
             wifiPassphrase = prefs.getString(KEY_PASSPHRASE, null)!!,
+            wifiIdleMinutes = prefs.getInt("wifi_idle_minutes", 10),
             proxyAuth = prefs.getBoolean("proxy_auth", false),
             proxyUser = prefs.getString("proxy_user", "").orEmpty(),
             proxyPassword = prefs.getString("proxy_password", "").orEmpty(),
@@ -48,6 +51,7 @@ class Settings(context: Context) {
         prefs.edit {
             putString("wifi_name", s.wifiName)
             putString(KEY_PASSPHRASE, s.wifiPassphrase)
+            putInt("wifi_idle_minutes", s.wifiIdleMinutes)
             putBoolean("proxy_auth", s.proxyAuth)
             putString("proxy_user", s.proxyUser)
             putString("proxy_password", s.proxyPassword)

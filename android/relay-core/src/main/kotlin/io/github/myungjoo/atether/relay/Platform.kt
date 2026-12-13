@@ -14,6 +14,12 @@ import java.nio.channels.SocketChannel
 interface Platform {
     fun upstreamAvailable(): Boolean
 
+    /**
+     * A client is about to need the upstream network: brings it up if it was let go while nothing used
+     * it, and waits a few seconds for it. Blocking; not for the I/O thread.
+     */
+    fun awaitUpstream() = Unit
+
     fun ipv4Available(): Boolean
 
     fun ipv6Available(): Boolean

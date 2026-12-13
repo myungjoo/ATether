@@ -14,6 +14,7 @@ object Notifications {
     const val STATUS_ID = 1
     private const val PAIRING_ID = 2
     private const val ALERT_ID = 3
+    private const val WIFI_STOPPED_ID = 4
     private const val CH_STATUS = "status"
     private const val CH_PAIRING = "pairing"
     private const val CH_ALERTS = "alerts"
@@ -73,15 +74,23 @@ object Notifications {
 
     fun cancelPairing(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(PAIRING_ID)
 
-    fun alert(context: Context, title: String, text: String) {
-        val n = Notification.Builder(context, CH_ALERTS)
+    /** Silent: the user was not using it. */
+    fun wifiStopped(context: Context, minutes: Int) = post(
+        context, WIFI_STOPPED_ID, CH_STATUS, context.getString(R.string.notif_wifi_stopped_title),
+        context.getString(R.string.notif_wifi_stopped_text, minutes),
+    )
+
+    fun alert(context: Context, title: String, text: String) = post(context, ALERT_ID, CH_ALERTS, title, text)
+
+    private fun post(context: Context, id: Int, channel: String, title: String, text: String) {
+        val n = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .build()
-        notify(context, ALERT_ID, n)
+        notify(context, id, n)
     }
 
     fun enabled(context: Context): Boolean =

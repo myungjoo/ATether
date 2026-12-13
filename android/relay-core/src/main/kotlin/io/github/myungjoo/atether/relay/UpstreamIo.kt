@@ -22,7 +22,7 @@ internal interface IoHandler {
     fun onFailure(e: Throwable)
 }
 
-/** Called on the I/O thread about four times a second (timeouts). */
+/** Called on the I/O thread about four times a second while registered (timeouts). */
 internal interface Ticking {
     fun tick(nowNanos: Long)
 }
@@ -74,7 +74,8 @@ class UpstreamIo(val platform: Platform, internal val log: RelayLog) : Closeable
         var lastTick = System.nanoTime()
         while (running) {
             try {
-                selector.select(TICK_MS)
+                // Sleep until there is work when no stream has a timeout to check.
+                selector.select(if (ticking.isEmpty()) 0 else TICK_MS)
             } catch (e: Exception) {
                 log.log(LogLevel.ERROR, "selector: $e")
             }

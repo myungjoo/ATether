@@ -26,9 +26,13 @@ class FakePlatform : Platform {
     @Volatile var dnsAnswer: (ByteArray) -> ByteArray? = { it }
     @Volatile var resolveDelayMs = 0L
     @Volatile var available = true
+    @Volatile var availableOnDemand = false
 
     override fun upstreamAvailable() = available
-    override fun ipv4Available() = true
+    override fun awaitUpstream() {
+        if (availableOnDemand) available = true
+    }
+    override fun ipv4Available() = available
     override fun ipv6Available() = false
     override fun bind(channel: SocketChannel) {
         if (!available) throw NoUpstreamException()

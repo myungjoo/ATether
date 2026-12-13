@@ -8,6 +8,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.SystemClock
 import io.github.myungjoo.atether.relay.NoUpstreamException
 import io.github.myungjoo.atether.relay.Platform
 import java.net.Inet4Address
@@ -18,11 +19,23 @@ import java.nio.channels.SocketChannel
 import java.util.concurrent.Executors
 
 /**
- * Keeps a request for the cellular data network (requirement C-3), so it stays up even while the
- * phone is on Wi-Fi, and tracks whether it has IPv4 and IPv6.
+ * Holds a request for the cellular data network (requirement C-3) between [start] and [release], so it
+ * stays up even while the phone is on Wi-Fi, and tracks whether it has IPv4 and IPv6. The request
+ * keeps the modem from resting, so [RelayService] lets it go while no client uses the relay;
+ * [await] brings it back and calls [onDemand].
  */
-class CellularTracker(context: Context, private val onChange: (Network?) -> Unit) {
+class CellularTracker(
+    context: Context,
+    private val onDemand: () -> Unit,
+    private val onChange: (Network?) -> Unit,
+) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
+
+    // Guarded by lock, as are all changes of network.
+    private val lock = Object()
+    private var callback: Callback? = null
+    private var waiters = 0
+    private var closed = false
 
     @Volatile
     var network: Network? = null
@@ -36,10 +49,14 @@ class CellularTracker(context: Context, private val onChange: (Network?) -> Unit
     var ipv6 = false
         private set
 
-    private val callback = object : ConnectivityManager.NetworkCallback() {
+    private inner class Callback : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) {
-            network = n
-            cm.getLinkProperties(n)?.let(::updateFrom)
+            synchronized(lock) {
+                if (callback !== this) return
+                cm.getLinkProperties(n)?.let(::updateFrom)
+                network = n
+                lock.notifyAll()
+            }
             onChange(n)
         }
 
@@ -48,10 +65,11 @@ class CellularTracker(context: Context, private val onChange: (Network?) -> Unit
         }
 
         override fun onLost(n: Network) {
-            if (n == network) {
+            synchronized(lock) {
+                if (callback !== this || n != network) return
                 network = null
-                onChange(null)
             }
+            onChange(null)
         }
     }
 
@@ -63,17 +81,57 @@ class CellularTracker(context: Context, private val onChange: (Network?) -> Unit
         ipv4 = addresses.any { it is Inet4Address } || nat64 || !ipv6
     }
 
-    fun start() {
+    fun start() = synchronized(lock) {
+        if (callback != null || closed) return
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build()
-        cm.requestNetwork(request, callback)
+        val c = Callback()
+        callback = c
+        cm.requestNetwork(request, c)
     }
 
-    fun stop() {
-        runCatching { cm.unregisterNetworkCallback(callback) }
+    /** Requests the network if needed and waits up to [AWAIT_MS] for it. */
+    fun await() {
+        onDemand()
+        if (network != null) return
+        synchronized(lock) {
+            start()
+            waiters++
+            try {
+                val deadline = SystemClock.elapsedRealtime() + AWAIT_MS
+                while (network == null && !closed) {
+                    val left = deadline - SystemClock.elapsedRealtime()
+                    if (left <= 0) break
+                    lock.wait(left)
+                }
+            } finally {
+                waiters--
+            }
+        }
+    }
+
+    /** Lets the network go, unless someone is waiting for it. */
+    fun release() = synchronized(lock) {
+        if (waiters == 0) drop()
+    }
+
+    /** Lets the network go for good. */
+    fun close() = synchronized(lock) {
+        closed = true
+        drop()
+        lock.notifyAll()
+    }
+
+    private fun drop() {
+        callback?.let { c -> runCatching { cm.unregisterNetworkCallback(c) } }
+        callback = null
         network = null
+    }
+
+    private companion object {
+        const val AWAIT_MS = 5_000L
     }
 }
 
@@ -84,6 +142,8 @@ class AndroidPlatform(private val tracker: CellularTracker) : Platform {
     private fun network(): Network = tracker.network ?: throw NoUpstreamException()
 
     override fun upstreamAvailable() = tracker.network != null
+
+    override fun awaitUpstream() = tracker.await()
 
     override fun ipv4Available() = tracker.network != null && tracker.ipv4
 

@@ -75,6 +75,7 @@ Priorities: MUST, SHOULD, MAY.
 - **FR-C9** MUST: Keep usage totals per day and per month (bytes up and down), stored on the phone.
 - **FR-C10** SHOULD: Optional daily and monthly usage limits with a warning and an automatic stop, so the user stays within the plan's regular-data or fair-use limits.
 - **FR-C11** MUST: Authenticate clients: pairing on first connection, a token afterwards. Unauthenticated clients are rejected.
+- **FR-C13** MUST: While nobody uses the relay it holds no wake lock, Wi-Fi lock or cellular request, and sharing turns itself off after a short time. Turning it on again may need a user action on the phone.
 - **FR-C12** SHOULD: Diagnostics log (connection counts, errors) exportable as a file. It contains no payload and, by default, no visited host names.
 
 ### 6.2 v1: USB

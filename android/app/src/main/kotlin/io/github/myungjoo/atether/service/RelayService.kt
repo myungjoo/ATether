@@ -1,5 +1,6 @@
 package io.github.myungjoo.atether.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -17,6 +18,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import io.github.myungjoo.atether.BuildConfig
@@ -48,9 +50,11 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class WifiState { OFF, STARTING, ON, FAILED }
 
-/** What the UI shows; published by [RelayService] every second. */
+/** What the UI shows; published by [RelayService] on every change, and every second while in use. */
 data class RelayStatus(
     val running: Boolean = false,
+    /** No client uses the relay, so it has let go of the cellular network. */
+    val standby: Boolean = false,
     val cellular: Boolean = false,
     val ipv4: Boolean = false,
     val ipv6: Boolean = false,
@@ -80,6 +84,10 @@ object RelayState {
  * The relay (design §4.2): a foreground service of type connectedDevice that owns the cellular
  * network request, the USB accessory session, the Wi-Fi Direct listeners and the proxy server.
  * Running means sharing is on. It never uses the system tethering functions (C-1).
+ *
+ * Power (NFR-5): the wake lock, the Wi-Fi lock, the cellular request and the one-second tick are held
+ * only while a client uses the relay and for [HOLD_MS] after that. An unused Wi-Fi group, and then the
+ * whole service, stops by itself; see [checkIdle].
  */
 class RelayService : Service() {
     private lateinit var tracker: CellularTracker
@@ -108,6 +116,14 @@ class RelayService : Service() {
     /** The text of the status notification as last posted, to skip reposting the same one every second. */
     private var postedStatus: String? = null
     private var stopping = false
+
+    // Use of the relay, main thread only. Times are SystemClock.elapsedRealtime().
+    private var holding = false
+    private var lastUse = 0L
+    private var wifiLastUse = 0L
+    private var lastProxyBytes = 0L
+    private val idleAlarm = AlarmManager.OnAlarmListener { checkIdle() }
+    private val idleCheck = Runnable { checkIdle() }
     private var stopNotice = NoticeCode.STOPPED
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -116,13 +132,15 @@ class RelayService : Service() {
         super.onCreate()
         goForeground()
         app.pairing.clearDenials()
-        tracker = CellularTracker(this) { network -> handler.post { onCellularChanged(network) } }
-        tracker.start()
+        tracker = CellularTracker(
+            this,
+            onDemand = { handler.post { touch() } },
+            onChange = { network -> handler.post { onCellularChanged(network) } },
+        )
         io = UpstreamIo(AndroidPlatform(tracker), app.logs)
         config = RelayConfig(Build.MODEL, app.pairing, app.logs)
         config.verbose = app.settings.state.value.verboseLog
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "atether:relay")
-        wakeLock.acquire(WAKE_LOCK_MS)
         if (BuildConfig.LOOPBACK_LISTENER) {
             loopback = runCatching {
                 RelayListener(InetSocketAddress(InetAddress.getLoopbackAddress(), RELAY_PORT), app.logs, ::newSession).start()
@@ -133,7 +151,7 @@ class RelayService : Service() {
             addAction(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
         }
         ContextCompat.registerReceiver(this, usbReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        handler.post(ticker)
+        touch()
         log(LogLevel.INFO, "sharing started")
     }
 
@@ -141,19 +159,26 @@ class RelayService : Service() {
         when (intent?.action) {
             ACTION_STOP -> stopSharing()
             ACTION_PAIR_DECISION -> app.pairing.decide(intent.getBooleanExtra(EXTRA_APPROVE, false))
-            ACTION_WIFI_STOP -> stopWifi()
+            ACTION_WIFI_STOP -> {
+                stopWifi()
+                checkIdle()
+            }
+            ACTION_CHECK_IDLE -> checkIdle()
             ACTION_ACCESSORY -> {
                 goForeground()
+                touch()
                 IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
                     ?.let { attach(it, replace = true) }
             }
             ACTION_WIFI_START -> {
                 goForeground()
+                touch()
                 attachExistingAccessory()
                 startWifi()
             }
             else -> {
                 goForeground()
+                touch()
                 attachExistingAccessory()
             }
         }
@@ -178,14 +203,98 @@ class RelayService : Service() {
         override fun onClosed(session: Session) {
             sessions.remove(session)
             wifiSessions.remove(session)
-            if (usbSession === session) usbSession = null
-            handler.post { publish() }
+            val usb = usbSession === session
+            if (usb) usbSession = null
+            handler.post {
+                if (usb) lastUse = SystemClock.elapsedRealtime() // time to plug the cable back in
+                publish()
+                checkIdle()
+            }
         }
     }
 
-    private fun newSession(link: Link): Session = Session(link, io, config, sessionListener).also { sessions.add(it) }
+    private fun newSession(link: Link): Session = Session(link, io, config, sessionListener).also {
+        sessions.add(it)
+        handler.post { touch() }
+    }
 
     private fun newWifiSession(link: Link): Session = newSession(link).also { wifiSessions.add(it) }
+
+    // ---- power ---------------------------------------------------------------------------------
+
+    /** A client uses the relay. A USB link on which no host client has signed in does not count. */
+    private fun inUse(): Boolean =
+        sessions.any { it !== usbSession || it.isEstablished } || app.pairing.pending.value != null || (proxy?.clientCount ?: 0) > 0
+
+    /** Something needs the relay now or is about to: holds the wake lock and the cellular network. */
+    private fun touch() {
+        if (stopping) return
+        lastUse = SystemClock.elapsedRealtime()
+        if (holding) return
+        holding = true
+        cancelIdleCheck()
+        wakeLock.acquire(WAKE_LOCK_MS)
+        wifiLock?.acquire()
+        tracker.start()
+        handler.post(ticker)
+    }
+
+    /** Nobody has used the relay for a while: nothing here keeps the phone awake any more. */
+    private fun standBy() {
+        holding = false
+        handler.removeCallbacks(ticker)
+        tracker.release()
+        wifiLock?.let { if (it.isHeld) it.release() }
+        app.usage.flush()
+        publish(0, 0)
+        log(LogLevel.INFO, "standing by")
+        if (wakeLock.isHeld) wakeLock.release()
+    }
+
+    /**
+     * Stops Wi-Fi sharing that no client has used for the time set by the user, and the service when
+     * neither Wi-Fi sharing nor a USB link is left. An idle USB link costs nothing (a blocked read, and
+     * the cable charges the phone), and the host client could not reopen the app on a phone that is
+     * already in accessory mode, so it stays.
+     */
+    private fun checkIdle() {
+        if (stopping) return
+        cancelIdleCheck()
+        val now = SystemClock.elapsedRealtime()
+        var next: Long? = null
+        val minutes = app.settings.state.value.wifiIdleMinutes
+        if (wifi != null && minutes > 0) {
+            val deadline = wifiLastUse + minutes * 60_000L
+            if (now >= deadline) {
+                log(LogLevel.INFO, "Wi-Fi sharing unused for $minutes min; stopping it")
+                stopWifi()
+                Notifications.wifiStopped(this, minutes)
+            } else {
+                next = deadline
+            }
+        }
+        if (wifi == null && usbSession == null && !inUse()) {
+            val deadline = lastUse + IDLE_STOP_MS
+            if (now >= deadline) {
+                log(LogLevel.INFO, "sharing unused; stopping")
+                stopSharing()
+                return
+            }
+            next = deadline
+        }
+        // While holding, the tick checks every second.
+        if (next != null && !holding) {
+            // The handler's clock stands still while the phone sleeps; the alarm wakes it, but may be late.
+            handler.postDelayed(idleCheck, next - now)
+            getSystemService(AlarmManager::class.java)
+                .set(AlarmManager.ELAPSED_REALTIME_WAKEUP, next, "atether:idle", idleAlarm, handler)
+        }
+    }
+
+    private fun cancelIdleCheck() {
+        handler.removeCallbacks(idleCheck)
+        getSystemService(AlarmManager::class.java).cancel(idleAlarm)
+    }
 
     // ---- USB accessory (v1) --------------------------------------------------------------------
 
@@ -251,6 +360,8 @@ class RelayService : Service() {
         if (wifi != null) return
         wifiState = WifiState.STARTING
         wifiError = null
+        wifiLastUse = SystemClock.elapsedRealtime()
+        lastProxyBytes = 0
         val controller = WifiDirectController(this, wifiCallbacks)
         wifi = controller
         publish()
@@ -274,6 +385,10 @@ class RelayService : Service() {
         }
 
         override fun onClientsChanged(count: Int) {
+            if (count > wifiDevices) { // a device joined: be ready for its first connection
+                wifiLastUse = SystemClock.elapsedRealtime()
+                touch()
+            }
             wifiDevices = count
             publish()
         }
@@ -300,7 +415,10 @@ class RelayService : Service() {
         }
         wifiLock = getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "atether:wifi")
-            .apply { acquire() }
+            .apply {
+                setReferenceCounted(false)
+                if (holding) acquire()
+            }
         wifiState = WifiState.ON
         publish()
     }
@@ -334,7 +452,7 @@ class RelayService : Service() {
     private val ticker = object : Runnable {
         override fun run() {
             tick()
-            handler.postDelayed(this, 1000)
+            if (holding && !stopping) handler.postDelayed(this, 1000)
         }
     }
 
@@ -351,6 +469,15 @@ class RelayService : Service() {
         config.verbose = app.settings.state.value.verboseLog
         publish(dUp, dDown)
         checkLimits()
+
+        val now = SystemClock.elapsedRealtime()
+        // A device can keep proxy connections open for hours without using them, so there only traffic counts.
+        val proxyBytes = proxy?.traffic?.let { it.upBytes + it.downBytes } ?: 0
+        if (wifiSessions.isNotEmpty() || proxyBytes != lastProxyBytes) wifiLastUse = now
+        lastProxyBytes = proxyBytes
+        if (inUse()) lastUse = now
+        if (!stopping && now - lastUse >= HOLD_MS) standBy()
+        checkIdle()
     }
 
     /** Usage limits (FR-C7): a warning at 90 %, and sharing stops at 100 % when auto-stop is on. */
@@ -386,6 +513,7 @@ class RelayService : Service() {
         val usb = usbSession
         val status = RelayStatus(
             running = true,
+            standby = !holding,
             cellular = tracker.network != null,
             ipv4 = tracker.ipv4,
             ipv6 = tracker.ipv6,
@@ -427,6 +555,7 @@ class RelayService : Service() {
     override fun onDestroy() {
         stopping = true
         handler.removeCallbacksAndMessages(null)
+        cancelIdleCheck()
         runCatching { unregisterReceiver(usbReceiver) }
         loopback?.close()
         wifi?.stop()
@@ -442,7 +571,7 @@ class RelayService : Service() {
             it.notice(stopNotice, stopMessage)
             it.stop()
         }
-        tracker.stop()
+        tracker.close()
         app.usage.flush()
         if (wakeLock.isHeld) wakeLock.release()
         // Session.stop() sends GOAWAY and closes the link after 300 ms; then the I/O threads go.
@@ -464,6 +593,8 @@ class RelayService : Service() {
         const val ACTION_ACCESSORY = "io.github.myungjoo.atether.ACCESSORY"
         const val ACTION_WIFI_START = "io.github.myungjoo.atether.WIFI_START"
         const val ACTION_WIFI_STOP = "io.github.myungjoo.atether.WIFI_STOP"
+        /** The idle time for Wi-Fi sharing was changed. */
+        const val ACTION_CHECK_IDLE = "io.github.myungjoo.atether.CHECK_IDLE"
         const val ACTION_PAIR_DECISION = "io.github.myungjoo.atether.PAIR_DECISION"
         const val EXTRA_APPROVE = "approve"
         private const val ACTION_USB_PERMISSION = "io.github.myungjoo.atether.USB_PERMISSION"
@@ -472,6 +603,11 @@ class RelayService : Service() {
         const val PROXY_PORT = 28901
         private const val BIND_ATTEMPTS = 10
         private const val WAKE_LOCK_MS = 60 * 60 * 1000L
+        /** How long the phone is kept awake and the cellular network up after the last use. */
+        private const val HOLD_MS = 60_000L
+
+        /** How long sharing stays on without a USB link, Wi-Fi sharing or a client. */
+        private const val IDLE_STOP_MS = 2 * 60_000L
         private const val STOP_GRACE_MS = 600L
 
         /** Starts the service (sharing on) and hands it [action]. */

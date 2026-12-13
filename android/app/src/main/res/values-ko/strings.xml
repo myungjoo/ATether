@@ -6,12 +6,13 @@
     <string name="status_title">공유</string>
     <string name="action_start">공유 시작</string>
     <string name="action_stop">공유 중지</string>
-    <string name="not_running_hint">공유를 시작한 뒤 USB 케이블로 PC를 연결하고 ATether 호스트 클라이언트를 실행하세요. 호스트 클라이언트가 실행 중일 때 케이블을 꽂아도 공유가 시작됩니다.</string>
+    <string name="not_running_hint">공유를 시작한 뒤 USB 케이블로 PC를 연결하고 ATether 호스트 클라이언트를 실행하세요. 호스트 클라이언트가 실행 중일 때 케이블을 꽂아도 공유가 시작됩니다. 연결된 것이 없으면 2분 뒤 공유가 저절로 꺼집니다.</string>
     <string name="limit_reached_hint">사용 한도에 도달해 공유를 시작할 수 없습니다. 아래 사용량에서 한도를 늘리거나 비우거나, ‘한도에 도달하면 공유 중지’를 끄세요.</string>
     <string name="cellular_label">모바일 데이터</string>
     <string name="cellular_available">사용 가능</string>
     <string name="cellular_available_families">사용 가능 (%1$s)</string>
     <string name="cellular_unavailable">사용 불가</string>
+    <string name="cellular_standby">필요할 때 연결</string>
     <string name="usb_label">USB</string>
     <string name="usb_none">연결 안 됨</string>
     <string name="usb_waiting">연결됨, 호스트 클라이언트 대기 중</string>
@@ -39,6 +40,9 @@
     <string name="action_save">저장</string>
     <string name="action_cancel">취소</string>
     <string name="wifi_password_note">새 이름과 비밀번호는 다음에 Wi-Fi 공유를 시작할 때 적용됩니다. 호스트 클라이언트가 없는 기기는 Wi-Fi 설정에 프록시 주소(또는 PAC URL)를 넣어 사용하며, TCP만 됩니다.</string>
+    <string name="wifi_idle">사용하지 않으면 Wi-Fi 공유 끄기</string>
+    <string name="wifi_idle_minutes">%1$d분</string>
+    <string name="wifi_idle_never">안 함</string>
     <string name="proxy_auth">프록시 사용자 이름과 비밀번호 요구</string>
     <string name="proxy_user">사용자 이름</string>
     <string name="proxy_password">비밀번호</string>
@@ -75,6 +79,8 @@
     <string name="notif_idle">호스트 클라이언트 대기 중</string>
     <string name="notif_text">클라이언트: %1$d · ↓ %2$s ↑ %3$s</string>
     <string name="notif_stop">중지</string>
+    <string name="notif_wifi_stopped_title">Wi-Fi 공유를 껐습니다</string>
+    <string name="notif_wifi_stopped_text">%1$d분 동안 사용한 기기가 없었습니다. 다시 쓰려면 앱에서 시작하세요.</string>
     <string name="notif_pair_title">페어링 요청</string>
     <string name="notif_pair_text">%1$s · 코드 %2$s</string>
     <string name="notif_usage_warning_title">사용량 한도에 거의 도달</string>

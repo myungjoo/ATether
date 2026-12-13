@@ -171,6 +171,7 @@ class Session(
         val stale = synchronized(lock) { state != State.AWAIT_HELLO }
         if (stale) resetSession(goaway = false)
         lastStreamId = 0
+        io.platform.awaitUpstream() // the reply tells the host which IP versions work
         val nonce = Auth.randomBytes(32)
         val supported = h.version == Protocol.VERSION
         val e = synchronized(lock) {
