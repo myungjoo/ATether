@@ -18,6 +18,33 @@ class TrafficCounter(private val parent: TrafficCounter? = null) {
     }
 }
 
+/** Counts of relayed flows for the diagnostics log, without any addresses. Thread-safe. */
+class FlowStats {
+    private val opened = AtomicLong()
+    private val open = AtomicLong()
+    private val failed = ConcurrentHashMap<String, AtomicLong>()
+
+    fun opened() {
+        opened.incrementAndGet()
+        open.incrementAndGet()
+    }
+
+    fun closed() {
+        open.decrementAndGet()
+    }
+
+    fun failed(reason: String) {
+        failed.computeIfAbsent(reason) { AtomicLong() }.incrementAndGet()
+    }
+
+    /** What happened since the last call, for example "flows 12 open, 40 new, failed: 2 refused, 1 dns". */
+    fun report(): String {
+        val failures = failed.entries.mapNotNull { (reason, n) -> n.getAndSet(0).takeIf { it > 0 }?.let { "$it $reason" } }
+        val tail = if (failures.isEmpty()) "" else ", failed: ${failures.sorted().joinToString(", ")}"
+        return "flows ${open.get()} open, ${opened.getAndSet(0)} new$tail"
+    }
+}
+
 enum class LogLevel { DEBUG, INFO, WARN, ERROR }
 
 fun interface RelayLog {

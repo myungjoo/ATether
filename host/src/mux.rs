@@ -1,7 +1,7 @@
 //! ALP client session: handshake, stream multiplexing with credit-based flow control,
 //! UDP datagram streams, DNS queries and keepalive. See docs/protocol.md.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
@@ -56,9 +56,26 @@ pub struct Stats {
     pub down: AtomicU64,
     pub tcp_streams: AtomicUsize,
     pub udp_streams: AtomicUsize,
+    /// Flows opened and flows that failed to open, since the last [`Stats::take_flows`].
+    opened: AtomicU64,
+    failed: Mutex<BTreeMap<String, u64>>,
 }
 
 impl Stats {
+    fn count_failure(&self, reason: String) {
+        *lock(&self.failed).entry(reason).or_default() += 1;
+    }
+
+    /// Flows since the last call, for the log: for example "40 new flows, failed: 2 connection refused".
+    pub fn take_flows(&self) -> String {
+        let mut text = format!("{} new flows", self.opened.swap(0, Ordering::Relaxed));
+        for (i, (reason, n)) in std::mem::take(&mut *lock(&self.failed)).iter().enumerate() {
+            text += if i == 0 { ", failed: " } else { ", " };
+            text += &format!("{n} {reason}");
+        }
+        text
+    }
+
     pub fn reset(&self) {
         self.up.store(0, Ordering::Relaxed);
         self.down.store(0, Ordering::Relaxed);
@@ -420,9 +437,13 @@ impl Session {
             .push_control(Frame::new(ftype::DNS_QUERY, tag, query));
         match tokio::time::timeout(self.inner.cfg.dns_timeout, rx).await {
             Ok(Ok(resp)) if !resp.is_empty() => Some(resp),
-            Ok(_) => None,
+            Ok(_) => {
+                self.inner.stats.count_failure("DNS lookup".to_string());
+                None
+            }
             Err(_) => {
                 lock(&self.inner.pending_dns).remove(&tag);
+                self.inner.stats.count_failure("DNS timeout".to_string());
                 None
             }
         }
@@ -475,6 +496,7 @@ impl Inner {
         if self.is_closed() {
             return Err(OpenError::SessionClosed);
         }
+        self.stats.opened.fetch_add(1, Ordering::Relaxed);
         let id = self.next_stream.fetch_add(1, Ordering::Relaxed);
         let kind = if proto_num == proto::PROTO_TCP {
             StreamKind::Tcp
@@ -504,13 +526,16 @@ impl Inner {
             Ok(Ok(0)) => Ok(shared),
             Ok(Ok(status)) => {
                 self.remove_stream(id);
-                Err(OpenError::Status(status))
+                let e = OpenError::Status(status);
+                self.stats.count_failure(e.to_string());
+                Err(e)
             }
             Ok(Err(_)) => Err(OpenError::SessionClosed),
             Err(_) => {
                 lock(&self.pending_opens).remove(&id);
                 self.remove_stream(id);
                 self.push_control(proto::reset_frame(id, proto::reset_reason::NORMAL));
+                self.stats.count_failure(OpenError::Timeout.to_string());
                 Err(OpenError::Timeout)
             }
         }

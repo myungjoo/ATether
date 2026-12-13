@@ -28,6 +28,10 @@ internal abstract class RelayStream(
 ) : IoHandler, Ticking {
     protected var ended = false
 
+    init {
+        io.flows.opened()
+    }
+
     /** Upstream addresses resolved; start connecting. */
     abstract fun connect(addresses: List<InetSocketAddress>)
 
@@ -46,6 +50,7 @@ internal abstract class RelayStream(
     /** Opening failed: answer the OPEN and forget the stream (no RESET follows). */
     fun fail(status: Int) {
         if (ended) return
+        io.flows.failed(openStatusName(status))
         session.sendControl(epoch, Frames.encode(FrameType.OPEN_RESULT, id, OpenResult.encode(status, 0)))
         finish(abortive = true)
     }
@@ -67,6 +72,7 @@ internal abstract class RelayStream(
     protected fun finish(abortive: Boolean, notifySession: Boolean = true) {
         if (ended) return
         ended = true
+        io.flows.closed()
         io.removeTicking(this)
         channel()?.let { ch ->
             if (abortive && ch is SocketChannel) runCatching { ch.setOption(StandardSocketOptions.SO_LINGER, 0) }

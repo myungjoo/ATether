@@ -3,8 +3,9 @@
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use anyhow::Context as _;
 use tokio::net::TcpListener;
@@ -122,6 +123,47 @@ impl Shared {
             *cur = s;
             true
         });
+    }
+}
+
+/// How often a connected session writes a line about its use to the log.
+const LOG_INTERVAL: Duration = Duration::from_secs(60);
+
+/// What was relayed between two such lines.
+struct UseLog {
+    up: u64,
+    down: u64,
+    at: SystemTime,
+}
+
+impl UseLog {
+    fn new(stats: &Stats) -> UseLog {
+        stats.take_flows();
+        UseLog {
+            up: stats.up.load(Ordering::Relaxed),
+            down: stats.down.load(Ordering::Relaxed),
+            at: SystemTime::now(),
+        }
+    }
+
+    fn write(&mut self, stats: &Stats) {
+        let up = stats.up.load(Ordering::Relaxed);
+        let down = stats.down.load(Ordering::Relaxed);
+        let now = SystemTime::now();
+        let elapsed = now.duration_since(self.at).unwrap_or_default();
+        if elapsed > LOG_INTERVAL * 2 {
+            tracing::info!("no line for {} s: the computer slept", elapsed.as_secs());
+        }
+        tracing::info!(
+            "use: up {} KB, down {} KB in {} s, {} TCP and {} UDP flows open, {}",
+            up.saturating_sub(self.up) / 1024,
+            down.saturating_sub(self.down) / 1024,
+            elapsed.as_secs(),
+            stats.tcp_streams.load(Ordering::Relaxed),
+            stats.udp_streams.load(Ordering::Relaxed),
+            stats.take_flows(),
+        );
+        (self.up, self.down, self.at) = (up, down, now);
     }
 }
 
@@ -252,8 +294,13 @@ pub async fn run(cfg: AppConfig, shared: Arc<Shared>) -> anyhow::Result<()> {
         });
 
         let mut notices = session.notices();
+        let mut use_log = UseLog::new(&shared.stats);
+        let mut minute = tokio::time::interval(LOG_INTERVAL);
+        minute.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        minute.tick().await;
         let ended = loop {
             tokio::select! {
+                _ = minute.tick() => use_log.write(&shared.stats),
                 reason = session.closed() => break Some(reason),
                 _ = wake(&mut quit, &mut enabled) => break None,
                 Ok(()) = notices.changed() => {
@@ -267,6 +314,7 @@ pub async fn run(cfg: AppConfig, shared: Arc<Shared>) -> anyhow::Result<()> {
                 }
             }
         };
+        use_log.write(&shared.stats);
         slot_tx.send_replace(None);
         if let Some(n) = netcfg.as_mut() {
             n.down();

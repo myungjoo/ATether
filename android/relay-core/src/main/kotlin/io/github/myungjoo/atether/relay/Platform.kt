@@ -41,6 +41,17 @@ interface Platform {
 
 class NoUpstreamException : IOException("no upstream network")
 
+/** A short name of an [OpenStatus] for the log. */
+internal fun openStatusName(status: Int): String = when (status) {
+    OpenStatus.NETWORK_UNREACHABLE -> "no-network"
+    OpenStatus.HOST_UNREACHABLE -> "unreachable"
+    OpenStatus.REFUSED -> "refused"
+    OpenStatus.TIMED_OUT -> "timeout"
+    OpenStatus.NAME_FAILED -> "name"
+    OpenStatus.NOT_ALLOWED -> "too-many"
+    else -> "other"
+}
+
 /** Maps a connect or resolve failure to an OPEN_RESULT status (protocol §4). */
 fun openStatusFor(e: Throwable): Int {
     val msg = e.message.orEmpty()

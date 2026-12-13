@@ -68,7 +68,7 @@ atether --blocklist              # NXDOMAIN for OS probe/update/telemetry domain
 | `--identity FILE` | Identity file (default: `identity.json` in the configuration directory). |
 | `--wintun FILE` | Path to `wintun.dll` (Windows). |
 | `--no-elevate` | Windows: fail instead of asking for administrator rights. |
-| `-v`, `-vv` | Debug or trace logging (`RUST_LOG` overrides). |
+| `-v`, `-vv` | Debug or trace logging on the console (`RUST_LOG` overrides). |
 
 On Windows, TUN mode restarts `atether` elevated through the UAC prompt.
 
@@ -95,7 +95,11 @@ relayed.
 
 ## Files
 
+The log holds state changes, errors and one line a minute while connected (bytes and flow counts). It
+never contains destination addresses; `-v` affects only the console.
+
 | File | Location |
 |---|---|
 | Identity (`client_id`, `secret`) | `%APPDATA%\ATether\identity.json` or `~/Library/Application Support/ATether/identity.json` (under `sudo`, the invoking user's) |
 | Blocklist | `blocklist.txt` in the same directory |
+| Log | `logs` in the same directory: `atether.log` and compressed `atether-*.log.gz`, at most 2 MB together, oldest deleted first |

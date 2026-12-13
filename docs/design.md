@@ -61,7 +61,7 @@ scripts/                 interop and end-to-end test helpers
 - Pairing: approval through a notification and an in-app dialog that shows the host name and the 6-digit code. Paired hosts are listed in the app and can be removed.
 - Proxy access control (FR-W4, FR-W7): by default the Wi-Fi Direct passphrase is the access control (only group members can reach the proxy). Optionally the user sets a username and password; SOCKS5 then requires username/password authentication and HTTP requires `Proxy-Authorization: Basic`.
 - Usage: per-day byte totals in `SharedPreferences` (key `yyyy-MM-dd`), saved every 10 s and on stop; month totals are sums. Optional daily and monthly limits: notification at 90 %, sharing stops at 100 % when auto-stop is on.
-- Diagnostics: an in-memory log (last 1000 lines) with counts and errors, no addresses unless verbose logging is on; exported through the share sheet.
+- Diagnostics (FR-C12): a log on disk in at most 2 MB (`LogFiles`: 256 KB segments, gzip once full, oldest deleted first), exported as a zip through the share sheet. It holds state changes and errors as they happen, one line a minute while in use (bytes, flows, failures by reason, clients, battery, temperature), what each standby or off period cost the battery and how much of it the CPU slept, Doze and screen changes, crashes, and why earlier processes ended. Nothing is logged on a timer in standby. A message that repeats more than 5 times a minute is counted instead (`RepeatFilter`). Destination addresses are logged only with verbose logging on, in a file of their own within the 2 MB.
 - Debug builds only: an ALP listener on `127.0.0.1:28900` for testing through `adb forward` (emulator end-to-end tests).
 
 ## 5. Host client (Rust)

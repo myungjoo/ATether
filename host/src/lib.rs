@@ -9,6 +9,7 @@ pub mod elevate;
 pub mod front;
 pub mod identity;
 pub mod link;
+pub mod logfile;
 pub mod mux;
 pub mod netcfg;
 pub mod proto;

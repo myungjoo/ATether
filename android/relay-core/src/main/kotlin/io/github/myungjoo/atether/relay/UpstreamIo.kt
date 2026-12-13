@@ -36,6 +36,8 @@ class UpstreamIo(val platform: Platform, internal val log: RelayLog) : Closeable
     private val tasks = ConcurrentLinkedQueue<Runnable>()
     private val ticking = LinkedHashSet<Ticking>()
 
+    val flows = FlowStats()
+
     /** Scratch buffer for reads on the I/O thread. */
     internal val readBuf: ByteBuffer = ByteBuffer.allocateDirect(65536)
 

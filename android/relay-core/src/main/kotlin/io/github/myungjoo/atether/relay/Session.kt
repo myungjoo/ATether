@@ -308,6 +308,7 @@ class Session(
     private fun onDnsQuery(e: Int, tag: Int, query: ByteArray) {
         if (dnsInFlight.incrementAndGet() > MAX_DNS_IN_FLIGHT || !io.platform.upstreamAvailable()) {
             dnsInFlight.decrementAndGet()
+            io.flows.failed("dns")
             queue.control(e, Frames.encode(FrameType.DNS_RESPONSE, tag))
             return
         }
@@ -315,6 +316,7 @@ class Session(
         val reply = { response: ByteArray? ->
             if (done.compareAndSet(false, true)) {
                 dnsInFlight.decrementAndGet()
+                if (response == null) io.flows.failed("dns")
                 val payload = if (response != null && response.size <= Protocol.MAX_PAYLOAD) response else EMPTY_BYTES
                 traffic.add(query.size.toLong(), payload.size.toLong())
                 queue.control(e, Frames.encode(FrameType.DNS_RESPONSE, tag, payload))
@@ -332,10 +334,12 @@ class Session(
     private fun openStream(e: Int, id: Int, req: OpenRequest) {
         if (e != epoch) return
         if (streams.size >= Protocol.MAX_STREAMS) {
+            io.flows.failed(openStatusName(OpenStatus.NOT_ALLOWED))
             queue.control(e, Frames.encode(FrameType.OPEN_RESULT, id, OpenResult.encode(OpenStatus.NOT_ALLOWED, 0)))
             return
         }
         if (!io.platform.upstreamAvailable()) {
+            io.flows.failed(openStatusName(OpenStatus.NETWORK_UNREACHABLE))
             queue.control(e, Frames.encode(FrameType.OPEN_RESULT, id, OpenResult.encode(OpenStatus.NETWORK_UNREACHABLE, 0)))
             return
         }

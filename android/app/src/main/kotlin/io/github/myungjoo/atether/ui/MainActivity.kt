@@ -2,6 +2,7 @@ package io.github.myungjoo.atether.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.github.myungjoo.atether.R
 import io.github.myungjoo.atether.app
 import io.github.myungjoo.atether.data.PairedHost
@@ -437,6 +439,8 @@ private fun ToolsCard(resumes: Int, settings: SettingsState, onSettings: ((Setti
         OutlinedButton(onClick = { exportLog(context) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.export_logs))
         }
+        TextButton(onClick = { context.app.logs.clear() }) { Text(stringResource(R.string.delete_logs)) }
+        Note(stringResource(R.string.logs_note))
         SwitchRow(stringResource(R.string.verbose_logs), settings.verboseLog) { v -> onSettings { it.copy(verboseLog = v) } }
     }
 }
@@ -474,9 +478,15 @@ private fun requestBatteryExemption(context: Context) {
 }
 
 private fun exportLog(context: Context) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, "ATether diagnostics")
-        .putExtra(Intent.EXTRA_TEXT, context.app.logs.text())
-    context.startActivity(Intent.createChooser(send, null))
+    context.app.logs.export { file ->
+        if (file == null) return@export
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.export", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("application/zip")
+            .putExtra(Intent.EXTRA_SUBJECT, "ATether diagnostics")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        ContextCompat.getMainExecutor(context).execute { context.startActivity(Intent.createChooser(send, null)) }
+    }
 }

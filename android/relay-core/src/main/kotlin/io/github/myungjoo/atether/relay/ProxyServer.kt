@@ -89,9 +89,11 @@ class ProxyServer(
             io.post {
                 val splice = Splice(io, client, connected.upstream, connected.initial, traffic) { s ->
                     splices.remove(s)
+                    io.flows.closed()
                     clients.computeIfPresent(peer) { _, c -> if (c.decrementAndGet() <= 0) null else c }
                 }
                 splices.add(splice)
+                io.flows.opened()
                 splice.start()
             }
         } catch (e: Exception) {
@@ -253,6 +255,7 @@ class ProxyServer(
                 runCatching { ch.close() }
             }
         }
+        io.flows.failed("proxy-" + openStatusName(openStatusFor(last)))
         throw last
     }
 

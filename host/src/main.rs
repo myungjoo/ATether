@@ -13,6 +13,7 @@ use atether_host::app::{self, AppConfig, LinkSpec, Mode, Shared};
 use atether_host::dns::Blocklist;
 use atether_host::identity::{self, Identity};
 use atether_host::link::tcp::DEFAULT_WIFI_ADDR;
+use atether_host::logfile::{self, LogFile};
 use atether_host::mux::SessionConfig;
 
 /// Share the phone's cellular connection with this computer through the ATether phone app.
@@ -62,7 +63,7 @@ struct Args {
     #[arg(long)]
     no_elevate: bool,
 
-    /// More logging (-v debug, -vv trace). RUST_LOG overrides.
+    /// More logging on the console (-v debug, -vv trace). RUST_LOG overrides.
     #[arg(short, long, action = clap::ArgAction::Count)]
     verbose: u8,
 }
@@ -104,6 +105,13 @@ fn parse_hex_u16(s: &str) -> Result<u16, String> {
 fn main() -> ExitCode {
     let args = Args::parse();
     init_logging(args.verbose);
+    std::panic::set_hook(Box::new(|info| tracing::error!("{info}")));
+    tracing::info!(
+        "atether {} started: link {:?}, mode {:?}",
+        env!("CARGO_PKG_VERSION"),
+        args.link,
+        args.mode
+    );
     match run(args) {
         Ok(code) => code,
         Err(e) => {
@@ -113,7 +121,13 @@ fn main() -> ExitCode {
     }
 }
 
+/// Logs to the console, and to at most 2 MB of files in `logs` in the configuration directory. The
+/// files always get the info level, which holds no destination addresses.
 fn init_logging(verbose: u8) {
+    use tracing_subscriber::filter::Targets;
+    use tracing_subscriber::fmt::{layer, time::ChronoLocal};
+    use tracing_subscriber::prelude::*;
+
     let level = match verbose {
         0 => "info",
         1 => "debug",
@@ -123,10 +137,32 @@ fn init_logging(verbose: u8) {
         tracing_subscriber::EnvFilter::new(format!("atether_host={level},atether={level},warn"))
     });
     let ansi = std::io::IsTerminal::is_terminal(&std::io::stdout());
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
+    let console = layer()
         .with_target(false)
         .with_ansi(ansi)
+        .with_filter(filter);
+    let file = identity::config_dir().ok().map(|dir| {
+        let log = LogFile::new(
+            &dir.join("logs"),
+            "atether",
+            logfile::MAX_BYTES,
+            logfile::SEGMENT_BYTES,
+        );
+        layer()
+            .with_target(false)
+            .with_ansi(false)
+            .with_timer(ChronoLocal::new("%Y-%m-%d %H:%M:%S%.3f%z".to_string()))
+            .with_writer(Mutex::new(log))
+            .with_filter(
+                Targets::new()
+                    .with_target("atether_host", tracing::Level::INFO)
+                    .with_target("atether", tracing::Level::INFO)
+                    .with_default(tracing::Level::ERROR),
+            )
+    });
+    tracing_subscriber::registry()
+        .with(console)
+        .with(file)
         .init();
 }
 

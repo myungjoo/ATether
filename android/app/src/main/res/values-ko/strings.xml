@@ -65,6 +65,8 @@
     <string name="battery_ok">ATether는 배터리 최적화에서 제외되어 있습니다.</string>
     <string name="battery_note">삼성 휴대폰에서는 ATether를 절전 앱 목록에서도 빼 주세요(설정, 배터리, 백그라운드 사용 제한).</string>
     <string name="export_logs">진단 로그 내보내기</string>
+    <string name="delete_logs">로그 삭제</string>
+    <string name="logs_note">최근 동작 기록을 이 휴대폰에 최대 2MB까지 보관하며, 저절로 외부에 전송하지 않습니다.</string>
     <string name="verbose_logs">로그에 목적지 주소 포함</string>
 
     <string name="pair_title">이 호스트 클라이언트를 페어링할까요?</string>

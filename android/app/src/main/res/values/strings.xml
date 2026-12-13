@@ -67,6 +67,8 @@
     <string name="battery_ok">Battery optimisation is off for ATether.</string>
     <string name="battery_note">On Samsung phones, also keep ATether out of the sleeping apps (Settings, Battery, Background usage limits).</string>
     <string name="export_logs">Export diagnostics log</string>
+    <string name="delete_logs">Delete the log</string>
+    <string name="logs_note">The log keeps the latest activity in at most 2 MB on this phone and is never sent anywhere by itself.</string>
     <string name="verbose_logs">Include destination addresses in the log</string>
 
     <string name="pair_title">Pair this host client?</string>
